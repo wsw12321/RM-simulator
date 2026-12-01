@@ -55,6 +55,8 @@ On a touch screen, open **Controls & settings → Input guide → Match touch la
 
 Both choices use the same lower-corner safe areas. They stay clear of the match menu and the optional field guide. Applying a different placement clears any previous touch contacts; a new gesture is needed after returning to the match.
 
+[Compare native 640 × 360 and wide views plus English and Chinese settings](../docs/images/rm-touch-placement.webp). The raw touch and desk probes also run headlessly in CI. Run the desk probe on a graphical host with `RM_TOUCH_LAYOUT_CAPTURES` set to an existing writable directory to regenerate the views.
+
 ## Field guide
 
 Tap **Map / 小地图** or press **M** during a live match to open a small, fixed-orientation court plan. The arrow shows where the current camera is looking; the red square represents the player, the blue diamond the CPU. The guide shows the existing cover and scoring zones. It only marks live units whose chassis is inside the current camera view and has a clear sampled line of sight; a unit behind cover or outside the view is omitted rather than shown at its previous location.
