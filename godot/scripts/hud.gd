@@ -4,6 +4,7 @@ const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const ArenaPicker := preload("res://visual/arena_picker.gd")
 const ControlDesk := preload("res://settings/control_desk.gd")
+const MatchResultPanel := preload("res://results/match_result_panel.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -18,6 +19,9 @@ var arena_picker: ArenaPicker
 var control_desk: ControlDesk
 var control_desk_button: Button
 var control_desk_open := false
+var result_panel: MatchResultPanel
+var review_result: Button
+var results_open := false
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -79,6 +83,8 @@ func _ready() -> void:
 func bind_game(owner_node: Node3D) -> void:
 	game = owner_node
 	control_desk.bind(game)
+	if game.has_signal("match_result_changed"):
+		game.match_result_changed.connect(_match_result_changed)
 	if game.has_method("arena_choices"):
 		arena_picker.set_choices(game.arena_choices())
 		game.arena.layout_changed.connect(_update_arena_previews)
@@ -229,6 +235,11 @@ func _build_menu() -> void:
 	arena_picker = ArenaPicker.new()
 	box.add_child(arena_picker)
 	arena_picker.requested.connect(_select_arena)
+	review_result = UI.button("", _open_results)
+	review_result.name = "ReviewMatchResult"
+	_translated.append([review_result, "View match result", "查看本局结果"])
+	review_result.hide()
+	box.add_child(review_result)
 	control_desk_button = UI.button("", _open_control_desk)
 	control_desk_button.name = "OpenControlDesk"
 	_translated.append([control_desk_button, "Controls & camera", "操作与镜头"])
@@ -254,6 +265,10 @@ func _build_menu() -> void:
 	control_desk = ControlDesk.new()
 	center.add_child(control_desk)
 	control_desk.close_requested.connect(_close_control_desk)
+	result_panel = MatchResultPanel.new()
+	center.add_child(result_panel)
+	result_panel.back_requested.connect(_back_from_results)
+	result_panel.restart_requested.connect(_restart_from_results)
 	shade.hide()
 
 func _pace_button(is_practice: bool) -> Button:
@@ -290,6 +305,7 @@ func _layout() -> void:
 	root.size = logical / factor
 	var s := root.size
 	control_desk.fit(s)
+	result_panel.fit(s)
 	var gutter := 10 if compact else 24
 	frame.add_theme_constant_override("margin_left", gutter)
 	frame.add_theme_constant_override("margin_right", gutter)
@@ -321,6 +337,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func toggle_menu() -> void:
 	if not is_instance_valid(game):
+		return
+	if results_open:
+		_back_from_results()
 		return
 	if control_desk_open:
 		_close_control_desk()
@@ -391,6 +410,58 @@ func _clear_optional_controller() -> void:
 func gamepad_cancel() -> void:
 	toggle_menu()
 
+func _result_snapshot() -> Dictionary:
+	if is_instance_valid(game) and game.has_signal("match_result_changed"):
+		return game.match_result
+	return {}
+
+func _match_result_changed() -> void:
+	if _result_snapshot().is_empty():
+		_hide_results()
+		_end_shown = false
+		_update_menu()
+	else:
+		_open_results()
+
+func _open_results() -> void:
+	var result := _result_snapshot()
+	if result.is_empty():
+		return
+	_close_control_desk(false)
+	_end_shown = true
+	results_open = true
+	restarting = false
+	shade.show()
+	controls.hide()
+	menu.hide()
+	center.anchor_left = 0.0
+	game.clear_virtual_input()
+	game.camera_rig.cancel_gesture()
+	_clear_optional_controller()
+	_update_menu()
+	result_panel.open(result)
+
+func _hide_results() -> void:
+	if not results_open:
+		return
+	results_open = false
+	result_panel.clear_result()
+	menu.show()
+	_clear_optional_controller()
+
+func _back_from_results() -> void:
+	_hide_results()
+	_update_menu()
+	_focus_review_result.call_deferred()
+
+func _focus_review_result() -> void:
+	if review_result.is_visible_in_tree() and not results_open:
+		review_result.grab_focus()
+
+func _restart_from_results() -> void:
+	_hide_results()
+	_primary()
+
 func _request_restart() -> void:
 	if restarting:
 		restarting = false
@@ -453,6 +524,7 @@ func _apply_language() -> void:
 	language.text = "Language  /  简体中文" if english else "界面语言  /  English"
 	arena_picker.refresh_language()
 	control_desk.refresh_language()
+	result_panel.refresh_language()
 	_update_menu()
 
 func _ready_to_start() -> bool:
@@ -469,7 +541,7 @@ func _update_menu() -> void:
 	section_label.text = _t("PITWALL   /   DRIVER BRIEF", "PITWALL   /   赛前简报") if ready_now else _t("PITWALL   /   FIELD CONTROL", "PITWALL   /   赛场控制")
 	shade.color = Color("#07111b60") if ready_now else Color("#0b141dcf")
 	# Keep the player's red starting bay visible next to its briefing.
-	center.anchor_left = 0.45 if ready_now and root.size.x >= 940 and not control_desk_open else 0.0
+	center.anchor_left = 0.45 if ready_now and root.size.x >= 940 and not control_desk_open and not results_open else 0.0
 	heading.text = _t("Restart the match?", "重新开始比赛？") if restarting else _t("Race desk", "赛场控制台")
 	meta.text = _t("Your current score will reset.", "当前比分将清零。") if restarting else _t("Match paused. The field is on hold.", "比赛已暂停，可继续比赛或切换模式。")
 	if ready_now:
@@ -504,6 +576,7 @@ func _update_menu() -> void:
 	garage.visible = not restarting and (ready_now or ended)
 	language.visible = not restarting
 	control_desk_button.visible = not restarting
+	review_result.visible = ended and not restarting and not _result_snapshot().is_empty()
 	guide.visible = not restarting
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
 		guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
@@ -550,7 +623,10 @@ func refresh() -> void:
 	tape_label.text = _readable_event(last_event)
 	if ended and not _end_shown:
 		_end_shown = true
-		_open_menu()
+		if _result_snapshot().is_empty():
+			_open_menu()
+		else:
+			_open_results()
 	if not ended:
 		if game.get("running") and shade.visible:
 			# External resume discards any draft before leaving the desk.
@@ -577,7 +653,7 @@ func _readable_event(raw: String) -> String:
 		if bits.size() == 2:
 			return _t("%s  ·  %s HP remaining", "%s  ·  剩余耐久 %s") % [bits[0], bits[1]]
 	if _finished():
-		return _t("Full time. Check the final result at the race desk.", "比赛结束，可在赛场控制台查看最终比分。")
+		return _t("Match finished. Open the race desk for the result.", "本局已结束，可在赛场控制台查看结果。")
 	if raw.contains("simulation online") or raw.is_empty():
 		return _t("Match live. Drive your red unit on the field.", "比赛开始，请操控红方机器人。")
 	if raw == "Simulation resumed":

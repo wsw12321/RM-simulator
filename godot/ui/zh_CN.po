@@ -483,3 +483,54 @@ msgstr "未能保存，当前镜头设置保持不变。"
 
 msgid "Saved on this device."
 msgstr "已保存在本机。"
+
+msgid "Match result"
+msgstr "本局结果"
+
+msgid "Red wins"
+msgstr "红方获胜"
+
+msgid "Blue wins"
+msgstr "蓝方获胜"
+
+msgid "Draw"
+msgstr "平局"
+
+msgid "Elapsed time"
+msgstr "实际用时"
+
+msgid "Time expired with equal scores."
+msgstr "时间到，双方同分。"
+
+msgid "Time expired. The higher score decides the match."
+msgstr "时间到，分数较高的一方获胜。"
+
+msgid "%s was disabled. Score did not decide the result."
+msgstr "%s 已失去行动能力，不按分数判胜。"
+
+msgid "A unit was disabled. Score did not decide the result."
+msgstr "一台机器人失去行动能力，不按分数判胜。"
+
+msgid "The round ended."
+msgstr "本局已结束。"
+
+msgid "Final score"
+msgstr "最终比分"
+
+msgid "YOU  /  RED-01"
+msgstr "玩家  /  红方 01"
+
+msgid "CPU  /  BLUE-01"
+msgstr "电脑  /  蓝方 01"
+
+msgid "%d HP"
+msgstr "耐久 %d"
+
+msgid "Back to race desk"
+msgstr "返回赛场台"
+
+msgid "Set up rematch"
+msgstr "准备再赛"
+
+msgid "Return to the briefing. The next match stays stopped until you start it."
+msgstr "返回赛前简报；手动开始前不会计时。"
