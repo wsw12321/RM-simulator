@@ -11,9 +11,12 @@ signal course_selected(index: int)
 signal rotate_requested(step: float)
 signal zoom_requested(step: float)
 signal movement_changed(value: Vector2)
+signal ghost_toggled(enabled: bool)
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
+var split_label: Label
+var ghost_button: CheckButton
 var status_label: Label
 var start_button: Button
 var pause_button: Button
@@ -26,6 +29,7 @@ var top_margin: MarginContainer
 var footer: MarginContainer
 var screen_root: Control
 var touch_row: HBoxContainer
+var comparison_cache := []
 
 func _ready() -> void:
 	var root := Control.new()
@@ -65,6 +69,10 @@ func _ready() -> void:
 	best_label = _label("", 16, Color("9bb6c6"))
 	best_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(best_label)
+	split_label = _label("SPLIT  —", 15, Color("adc1ce"))
+	split_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	split_label.custom_minimum_size.x = 154
+	row.add_child(split_label)
 
 	footer = MarginContainer.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -95,6 +103,11 @@ func _ready() -> void:
 	actions.add_child(_button("Orbit >", func(): rotate_requested.emit(1.0)))
 	actions.add_child(_button("Zoom +", func(): zoom_requested.emit(-1.0)))
 	actions.add_child(_button("Zoom -", func(): zoom_requested.emit(1.0)))
+	ghost_button = CheckButton.new()
+	ghost_button.text = "Ghost"
+	ghost_button.custom_minimum_size = Vector2(146, 44)
+	ghost_button.toggled.connect(func(value: bool): ghost_toggled.emit(value))
+	actions.add_child(ghost_button)
 	var hint := _label("WASD / arrows: camera-relative drive  |  Space: precision brake  |  Right drag: orbit  |  Wheel: zoom", 14, Color("9bb6c6"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
@@ -135,6 +148,25 @@ func refresh(state: RefCounted, best: float, message: String) -> void:
 	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
 	pause_button.text = "Resume [P]" if state.phase == State.Phase.PAUSED else "Pause [P]"
 	recover_button.disabled = state.phase != State.Phase.RUNNING
+
+func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: float) -> void:
+	var snapshot := [enabled, available, has_split, delta]
+	if snapshot == comparison_cache:
+		return
+	comparison_cache = snapshot
+	ghost_button.set_pressed_no_signal(enabled)
+	ghost_button.text = "Ghost" if available else "Ghost (none)"
+	ghost_button.tooltip_text = "Show the visual marker of this course's own personal best." if available else "Set a new clean personal best on this course to unlock its ghost."
+	if not has_split:
+		split_label.text = "SPLIT  —"
+		split_label.add_theme_color_override("font_color", Color("adc1ce"))
+	elif absf(delta) < 0.005:
+		split_label.text = "SPLIT  TIED"
+		split_label.add_theme_color_override("font_color", Color("adc1ce"))
+	else:
+		var ahead := delta < 0.0
+		split_label.text = "%s%.2fs %s" % ["-" if ahead else "+", absf(delta), "AHEAD" if ahead else "BEHIND"]
+		split_label.add_theme_color_override("font_color", Color("83e2cc") if ahead else Color("ffc178"))
 
 func play_area() -> Rect2:
 	var viewport_size := screen_root.size

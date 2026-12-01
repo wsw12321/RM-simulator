@@ -5,6 +5,8 @@ const Courses := preload("res://training/trial_courses.gd")
 const Records := preload("res://training/trial_records.gd")
 const Driver := preload("res://training/trial_driver.gd")
 const Hud := preload("res://training/trial_hud.gd")
+const GhostPath := preload("res://training/trial_ghost_path.gd")
+const GhostVisual := preload("res://training/trial_ghost_visual.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -27,6 +29,14 @@ var message_remaining := 0.0
 var finish_message := ""
 var orbiting := false
 var previous_content_scale_size := Vector2i.ZERO
+var ghost: Node3D
+var capture := GhostPath.new()
+var ghost_track := PackedFloat32Array()
+var comparison_splits := PackedFloat64Array()
+var last_split_delta := 0.0
+var has_split := false
+var ghost_enabled := false
+var ghost_save_note := ""
 # Tests can supply a private record file and input without changing the actual physics path.
 var record_file := Records.FILE_PATH
 var test_movement := Vector3.ZERO
@@ -36,6 +46,7 @@ func _ready() -> void:
 	previous_content_scale_size = get_tree().root.content_scale_size
 	get_tree().root.content_scale_size = Vector2i(1100, 700)
 	records = Records.new(record_file)
+	ghost_enabled = records.ghost_enabled
 	_build_environment()
 	hud = Hud.new()
 	add_child(hud)
@@ -48,6 +59,7 @@ func _ready() -> void:
 	hud.course_selected.connect(select_course)
 	hud.rotate_requested.connect(func(step: float): camera_yaw += step * PI / 4.0)
 	hud.zoom_requested.connect(func(step: float): camera_zoom = clampf(camera_zoom + step * 2.0, 17.0, 34.0))
+	hud.ghost_toggled.connect(_set_ghost_enabled)
 	hud.movement_changed.connect(func(value: Vector2): touch_movement = value)
 	state.finished.connect(_finished)
 	state.changed.connect(_refresh_gate_visuals)
@@ -67,6 +79,11 @@ func select_course(index: int) -> void:
 	world.name = "TrainingCourse"
 	add_child(world)
 	_build_course()
+	ghost_track = records.best_ghost(course.id)
+	comparison_splits = records.best_splits(course.id)
+	capture = GhostPath.new()
+	last_split_delta = 0.0
+	has_split = false
 	state.reset(course.gates.size())
 	resume_point = course.spawn
 	driver.teleport(resume_point)
@@ -75,6 +92,7 @@ func select_course(index: int) -> void:
 	transient_message = ""
 	finish_message = ""
 	message_remaining = 0.0
+	ghost_save_note = ""
 	_refresh_gate_visuals()
 
 func _build_course() -> void:
@@ -104,6 +122,9 @@ func _build_course() -> void:
 	driver.name = "TrialDriver"
 	world.add_child(driver)
 	driver.obstacle_contact.connect(_on_contact)
+	ghost = GhostVisual.new()
+	ghost.name = "PersonalBestGhost"
+	world.add_child(ghost)
 
 func _build_gate(index: int, point: Vector3) -> void:
 	var area := Area3D.new()
@@ -147,6 +168,9 @@ func _build_gate(index: int, point: Vector3) -> void:
 func _gate_entered(index: int, body: Node3D) -> void:
 	if body != driver:
 		return
+	if state.phase == State.Phase.RUNNING and index == state.next_gate and index < comparison_splits.size():
+		last_split_delta = state.total() - comparison_splits[index]
+		has_split = true
 	if state.accept_gate(index):
 		# The gate center is a clear, reproducible recovery point. It does not award another gate.
 		resume_point = course.gates[index]
@@ -172,6 +196,8 @@ func _physics_process(delta: float) -> void:
 	if driver == null:
 		return
 	driver.enabled = state.phase == State.Phase.RUNNING
+	if driver.enabled:
+		capture.capture(state.elapsed, driver.global_position, driver.visual_yaw())
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if not touch_movement.is_zero_approx():
 		movement = touch_movement
@@ -184,6 +210,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_camera()
+	_update_ghost()
 	message_remaining = maxf(0.0, message_remaining - delta)
 	var message: String = course.get("subtitle", "")
 	match state.phase:
@@ -198,7 +225,8 @@ func _process(delta: float) -> void:
 		State.Phase.FINISHED:
 			message = finish_message
 	if hud != null:
-		hud.refresh(state, records.best(course.id), message)
+		hud.refresh(state, records.best(course.id), message + ghost_save_note)
+		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
 
 func start_run() -> void:
 	hud.clear_controls()
@@ -216,23 +244,42 @@ func toggle_pause() -> void:
 
 func recover_driver() -> void:
 	if state.recover():
+		capture.invalidate()
 		driver.teleport(resume_point)
 		hud.clear_controls()
 		_show_message("RECOVERED  +3s  /  back to your last checkpoint")
 
 func _on_contact() -> void:
 	state.add_contact()
+	capture.invalidate()
 	_show_message("OBSTACLE CONTACT  +1s  /  brake for a cleaner line")
 
 func _finished() -> void:
 	driver.enabled = false
 	driver.velocity = Vector3.ZERO
 	hud.clear_controls()
-	var result: Dictionary = records.consider(course.id, state.total())
+	capture.capture(state.elapsed, driver.global_position, driver.visual_yaw(), true)
+	var result: Dictionary = records.consider(course.id, state.total(), state.splits, capture.samples)
 	var medal := "GOLD" if state.total() <= course.gold else ("SILVER" if state.total() <= course.silver else "COMPLETE")
 	finish_message = "%s  %s  |  %d contacts / %d recoveries" % [medal, State.format_time(state.total()), state.contacts, state.recoveries]
 	if result.improved:
 		finish_message += "  |  NEW BEST" if result.saved else "  |  Best time could not be saved"
+		if result.saved and not records.best_ghost(course.id).is_empty():
+			finish_message += "  |  Ghost ready"
+
+func _set_ghost_enabled(enabled: bool) -> void:
+	ghost_enabled = enabled
+	ghost_save_note = "" if records.set_ghost_enabled(enabled) else "  |  Ghost setting not saved"
+	_update_ghost()
+
+func _update_ghost() -> void:
+	if ghost == null:
+		return
+	var running := state.phase == State.Phase.RUNNING or (state.phase == State.Phase.PAUSED and state.resume_phase == State.Phase.RUNNING)
+	if running and ghost_enabled and not ghost_track.is_empty() and state.elapsed <= ghost_track[ghost_track.size() - GhostPath.STRIDE]:
+		ghost.show_pose(GhostPath.pose_at(ghost_track, state.elapsed))
+	else:
+		ghost.visible = false
 
 func _show_message(text: String) -> void:
 	transient_message = text
