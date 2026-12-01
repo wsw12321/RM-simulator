@@ -3,6 +3,7 @@ const RobotActorScene := preload("res://scripts/robot_actor.gd")
 const ProjectileScene := preload("res://scripts/projectile.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const ArenaNavigation := preload("res://scripts/arena_navigation.gd")
+const ArenaCatalog := preload("res://scripts/arena_catalog.gd")
 const MATCH_DURATION := 420.0
 const OPPONENT_OPENING_DELAY := 3.0
 const OPPONENT_FIRE_INTERVAL := 1.2
@@ -39,13 +40,14 @@ var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
 var _has_virtual_aim := false
 var navigation: Node3D
+var _arena_id: StringName = ArenaCatalog.DEFAULT_ID
+var arena_id: StringName:
+    get:
+        return _arena_id
 
 func _ready() -> void:
     rng.seed = 2027
-    navigation = ArenaNavigation.new()
-    navigation.name = "ArenaNavigation"
-    add_child(navigation)
-    navigation.build(arena)
+    _rebuild_navigation()
     _spawn_match()
     camera_rig.call("focus", Vector3.ZERO)
     hud.call("bind_game", self)
@@ -54,9 +56,38 @@ func _ready() -> void:
     add_child(controls)
     controls.bind_game(self)
 
+func _rebuild_navigation() -> void:
+    if is_instance_valid(navigation):
+        navigation.free()
+    navigation = ArenaNavigation.new()
+    navigation.name = "ArenaNavigation"
+    add_child(navigation)
+    navigation.build(arena)
+
+func arena_choices() -> Array[Dictionary]:
+    return ArenaCatalog.all()
+
+func set_arena(id: StringName) -> bool:
+    if not is_node_ready() or get_match_phase() != &"ready":
+        return false
+    if id == _arena_id:
+        return true
+    var layout := ArenaCatalog.find(id)
+    if layout.is_empty():
+        return false
+    _arena_id = id
+    # The fixed Arena node owns the generated terrain and live actors.
+    # Build the new physics geometry before baking routes or spawning its match.
+    arena.apply_layout(layout)
+    _rebuild_navigation()
+    camera_rig.call("cancel_gesture")
+    reset_match()
+    return true
+
 func _spawn_match() -> void:
-    _spawn_robot(0, 0, "RED-01", Vector3(-6.5, 0.0, 0.0))
-    _spawn_robot(1, 1, "BLUE-01", Vector3(6.5, 0.0, 0.0))
+    var spawn_points: Array = ArenaCatalog.find(_arena_id).spawns
+    _spawn_robot(0, 0, "RED-01", spawn_points[0])
+    _spawn_robot(1, 1, "BLUE-01", spawn_points[1])
     _log_event("Training match ready · WASD move · LMB fire · RMB orbit")
 
 func _spawn_robot(id: int, team: int, label: String, spawn_position: Vector3) -> void:

@@ -5,6 +5,7 @@ extends Node3D
 var region: NavigationRegion3D
 var bake_available := false
 var bake_milliseconds := 0.0
+var _map_iteration_at_bake := 0
 
 func build(arena: Node3D) -> bool:
     if region != null:
@@ -24,6 +25,7 @@ func build(arena: Node3D) -> bool:
     mesh.filter_ledge_spans = true
     # Keep the project's navigation-map cell dimensions, including custom maps.
     var map := get_world_3d().navigation_map
+    _map_iteration_at_bake = NavigationServer3D.map_get_iteration_id(map)
     mesh.cell_size = NavigationServer3D.map_get_cell_size(map)
     mesh.cell_height = NavigationServer3D.map_get_cell_height(map)
     var geometry := NavigationMeshSourceGeometryData3D.new()
@@ -40,7 +42,12 @@ func is_ready_for_paths() -> bool:
     if not bake_available or region == null or not region.enabled:
         return false
     var map := region.get_navigation_map()
-    return map.is_valid() and NavigationServer3D.map_get_iteration_id(map) > 0
+    if not map.is_valid():
+        return false
+    var iteration := NavigationServer3D.map_get_iteration_id(map)
+    # A replacement region may share the old map RID. Do not follow its
+    # stale geometry until the server has synchronized this layout's region.
+    return iteration > 0 and iteration != _map_iteration_at_bake
 
 func movement_toward(actor: CharacterBody3D, destination: Vector3) -> Vector2:
     var direct := destination - actor.global_position

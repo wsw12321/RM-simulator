@@ -3,16 +3,32 @@ extends Node3D
 ## physics actor so respawns, interpolation and disabled animations stay in sync.
 const RobotSkin = preload("res://visual/rmuc_robot_visual.gd")
 const FieldPaint = preload("res://visual/field_paint.gd")
+const TidePaint := preload("res://visual/tide_lock_paint.gd")
 const Livery = preload("res://garage/livery_profile.gd")
 
+@onready var arena: Node3D = get_node("../Arena")
+var _field_graphics: Node3D
+
 func _ready() -> void:
-	var arena := get_node("../Arena")
 	arena.child_entered_tree.connect(_on_arena_child)
 	for child in arena.get_children():
 		_on_arena_child(child)
-	var paint := FieldPaint.new()
-	paint.name = "FieldGraphics"
-	add_child(paint)
+	arena.layout_changed.connect(_rebuild_field_graphics)
+	_rebuild_field_graphics()
+
+func _rebuild_field_graphics() -> void:
+	if is_instance_valid(_field_graphics):
+		remove_child(_field_graphics)
+		_field_graphics.queue_free()
+	if arena.layout.id == &"tide_lock":
+		var paint := TidePaint.new()
+		paint.zones = arena.layout.zones
+		paint.field_size = arena.layout.field_size
+		_field_graphics = paint
+	else:
+		_field_graphics = FieldPaint.new()
+	_field_graphics.name = "FieldGraphics"
+	add_child(_field_graphics)
 
 func _on_arena_child(child: Node) -> void:
 	if child is CharacterBody3D and child.has_signal("hp_changed"):

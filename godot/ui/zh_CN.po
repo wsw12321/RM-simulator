@@ -336,3 +336,21 @@ msgstr "快 %s"
 
 msgid "%s behind"
 msgstr "慢 %s"
+
+msgid "Arena"
+msgstr "赛场"
+
+msgid "Pitwall"
+msgstr "标准场"
+
+msgid "Pitwall Court"
+msgstr "标准赛场"
+
+msgid "Tide Lock"
+msgstr "潮汐闸"
+
+msgid "Open central lane with low side barriers."
+msgstr "中央线路开阔，两侧设低矮挡板。"
+
+msgid "Staggered floodgates. Follow the marked bypass lanes."
+msgstr "闸门交错，沿标记的旁通道绕行。"
