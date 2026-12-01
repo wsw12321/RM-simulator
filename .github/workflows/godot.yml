@@ -4,7 +4,6 @@ name: Godot desktop and Android
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths:
       - 'godot/**'
       - 'tools/package_godot_release.py'
@@ -27,6 +26,14 @@ on:
       - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      has_project:
+        description: Whether this revision contains the Godot project.
+        value: ${{ jobs.detect.outputs.has_project }}
+      artifact_id:
+        description: Exact verified Godot package artifact from this run.
+        value: ${{ jobs.build.outputs.artifact_id }}
 
 permissions:
   contents: read
@@ -56,6 +63,8 @@ jobs:
     if: needs.detect.outputs.has_project == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    outputs:
+      artifact_id: ${{ steps.packages.outputs.artifact-id }}
 
     steps:
       - name: Check out repository
@@ -286,41 +295,9 @@ jobs:
           grep -Fq "rmuc-tactics-lab-godot-android-arm64.apk" SHA256SUMS.txt
 
       - name: Upload Godot artifacts
+        id: packages
         uses: actions/upload-artifact@v4
         with:
-          name: rmuc-tactics-lab-godot
+          name: rmuc-tactics-lab-godot-${{ github.run_attempt }}
           path: dist/godot/*
           if-no-files-found: error
-
-
-  publish:
-    name: Publish Godot release assets
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: rmuc-tactics-lab-godot
-          path: dist/godot
-      - name: Verify release assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s dist/godot/rmuc-tactics-lab-godot-linux-x86_64.tar.gz
-          test -s dist/godot/rmuc-tactics-lab-godot-windows-x86_64.zip
-          test -s dist/godot/rmuc-tactics-lab-godot-android-arm64.apk
-          test -s dist/godot/SHA256SUMS.txt
-          (cd dist/godot && sha256sum --check SHA256SUMS.txt)
-      - name: Attach assets to GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/godot/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/godot/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "RM Tactics Lab $GITHUB_REF_NAME" --generate-notes
-          fi
