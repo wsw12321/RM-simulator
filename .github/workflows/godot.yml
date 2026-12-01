@@ -3,7 +3,7 @@ name: Godot desktop and Android
 
 on:
   push:
-    branches: [main, 'work/windows-startup-qa-1201']
+    branches: [main, 'work/windows-startup-qa-1201', 'work/windows-template-qa-1201']
     tags: ['v*']
     paths:
       - 'godot/**'
@@ -342,6 +342,56 @@ jobs:
           name: rm-windows-acceptance-logs
           path: ${{ runner.temp }}/rm-windows-acceptance-logs
           if-no-files-found: ignore
+
+  windows_template_lab:
+    name: Compare official and non-LTO Windows templates
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work/windows-template-qa-1201'
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 70
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download the immutable official-template package from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: rmuc-tactics-lab-godot
+          path: ${{ runner.temp }}/rm-godot-artifacts
+      - name: Observe the official Windows template before any build
+        shell: pwsh
+        run: |
+          $official = Join-Path $env:RUNNER_TEMP 'rm-godot-artifacts'
+          $archive = Join-Path $official 'rmuc-tactics-lab-godot-windows-x86_64.zip'
+          $sums = Join-Path $official 'SHA256SUMS.txt'
+          $logs = Join-Path $env:RUNNER_TEMP 'rm-windows-template-logs'
+          python tools/trace_windows_game_export.py official-before $archive $sums --logs $logs --observe
+      - name: Build exact Godot 4.3 MSVC template with LTO off in the runner temp directory
+        shell: pwsh
+        run: ./tools/build_windows_template_experiment.ps1 -RunnerTemp $env:RUNNER_TEMP
+      - name: Compare both templates again on this same runner
+        shell: pwsh
+        run: |
+          $official = Join-Path $env:RUNNER_TEMP 'rm-godot-artifacts'
+          $experimental = Join-Path $env:RUNNER_TEMP 'rm-experimental-template/dist'
+          $archive = 'rmuc-tactics-lab-godot-windows-x86_64.zip'
+          $logs = Join-Path $env:RUNNER_TEMP 'rm-windows-template-logs'
+          python tools/trace_windows_game_export.py official-after (Join-Path $official $archive) (Join-Path $official 'SHA256SUMS.txt') --logs $logs --observe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/trace_windows_game_export.py msvc-nolto (Join-Path $experimental $archive) (Join-Path $experimental 'SHA256SUMS.txt') --logs $logs --repeat 2
+      - name: Preserve both sides' actual Windows logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-windows-template-comparison-logs
+          path: ${{ runner.temp }}/rm-windows-template-logs
+          if-no-files-found: ignore
+          retention-days: 7
 
   publish:
     name: Publish Godot release assets
