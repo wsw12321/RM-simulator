@@ -17,6 +17,9 @@ GODOT_FILES = {f"{PREFIX}-godot-{suffix}" for suffix in (
     "windows-x86_64.exe", "windows-x86_64.zip", "android-arm64.apk",
 )}
 GODOT_SUMS = "SHA256SUMS.txt"
+# Current Android signing tools also emit this incremental-install signature.
+# Keep it covered by the same manifest when present; never publish an unknown extra.
+GODOT_IDSIG = f"{PREFIX}-godot-android-arm64.apk.idsig"
 SUM_LINE = re.compile(r"([0-9a-f]{64})  (\S+)")
 
 
@@ -75,15 +78,21 @@ def read_payload(staged, has_godot):
         raise ValueError("Legacy artifact versions do not match")
 
     godot = staged / "godot"
+    godot_count = 0
     if has_godot:
         real_dir(godot)
-        if {path.name for path in godot.iterdir()} != GODOT_FILES | {GODOT_SUMS}:
-            raise ValueError("Expected exactly the verified Godot binaries, archives, APK and checksum")
-        verify_checksums(godot / GODOT_SUMS, GODOT_FILES)
-        payload.extend(godot / name for name in sorted(GODOT_FILES | {GODOT_SUMS}))
+        required = GODOT_FILES | {GODOT_SUMS}
+        names = {path.name for path in godot.iterdir()}
+        missing = required - names
+        unexpected = names - (required | {GODOT_IDSIG})
+        if missing or unexpected:
+            raise ValueError(f"Invalid Godot asset set (missing {sorted(missing)!r}; unexpected {sorted(unexpected)!r})")
+        verify_checksums(godot / GODOT_SUMS, names - {GODOT_SUMS})
+        payload.extend(godot / name for name in sorted(names))
+        godot_count = len(names)
     elif godot.exists() or godot.is_symlink():
         raise ValueError("Unexpected Godot artifact for a revision without Godot")
-    print(f"Verified {len(payload)} staged release files ({len(GODOT_FILES) + 1 if has_godot else 0} Godot).")
+    print(f"Verified {len(payload)} staged release files ({godot_count} Godot).")
     return payload
 
 
@@ -118,6 +127,8 @@ def missing_assets(payload, existing):
         if not isinstance(name, str):
             raise ValueError("Invalid GitHub release asset name")
         if name not in by_name:
+            if GODOT_SUMS in by_name and name == GODOT_IDSIG:
+                conflicts.add(name)  # A stale sidecar must not be paired with this run's APK.
             continue  # Leave manually attached, unrelated files alone.
         path = by_name[name]
         if (name in accepted or asset.get("state") != "uploaded"

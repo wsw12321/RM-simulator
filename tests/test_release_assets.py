@@ -119,6 +119,31 @@ class ReleaseAssetsTest(unittest.TestCase):
         apk.symlink_to(next(self.godot.glob("*.zip")))
         self.assertIn("nonempty regular file", self.cli("true").stderr)
 
+    def test_existing_android_signature_sidecar_must_match_the_same_payload(self):
+        sidecar = self.godot / release.GODOT_IDSIG
+        sidecar.write_bytes(b"apk v4 signature fixture")
+        self.assertIn("Unexpected checksum coverage", self.cli("true").stderr)
+        sums = self.godot / release.GODOT_SUMS
+        sums.write_text(sums.read_text() + f"{release.hash_file(sidecar)}  {sidecar.name}\n")
+        result = self.cli("true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("13 staged release files (7 Godot)", result.stdout)
+        metadata = self.asset(sidecar)
+        sidecar.write_bytes(b"not the verified sidecar")
+        self.assertIn(f"Checksum mismatch: {sidecar.name}", self.cli("true").stderr)
+        sidecar.unlink()
+        with patch.dict(os.environ, TAG_ENV, clear=True), \
+                patch.object(release, "existing_assets", return_value=[metadata]), \
+                patch.object(release.subprocess, "run") as gh:
+            with self.assertRaisesRegex(ValueError, r"Will not replace or mix.*\.idsig"):
+                release.publish(self.files())
+            gh.assert_not_called()
+
+    def test_unexpected_godot_asset_not_allowed(self):
+        junk = self.godot / f"{release.PREFIX}-godot-unexpected.txt"
+        junk.write_text("no")
+        self.assertIn(f"unexpected ['{junk.name}']", self.cli("true").stderr)
+
     def test_mixed_legacy_versions_rejected(self):
         folder = self.stage / "legacy/linux-x86_64"
         archive = next(folder.glob("*.tar.gz"))
