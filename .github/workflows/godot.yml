@@ -14,6 +14,7 @@ on:
       - 'tests/test_android_launcher.py'
       - 'tools/check_android_artifact.py'
       - 'tools/check_windows_game_export.py'
+      - 'tools/build_windows_mingw_experiment.sh'
       - 'tests/test_windows_game_export.py'
       - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
