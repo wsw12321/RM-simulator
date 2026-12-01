@@ -8,11 +8,14 @@ const Driver := preload("res://training/trial_driver.gd")
 const Hud := preload("res://training/trial_hud.gd")
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const GhostVisual := preload("res://training/trial_ghost_visual.gd")
+const Lesson := preload("res://training/trial_lesson.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
 var course_index := 0
 var course: Dictionary
+var lesson := Lesson.new()
+var tutorial := false
 var records: RefCounted
 var driver: CharacterBody3D
 var world: Node3D
@@ -68,6 +71,7 @@ func _ready() -> void:
 	hud.recover_requested.connect(recover_driver)
 	hud.exit_requested.connect(exit_to_match)
 	hud.course_selected.connect(select_course)
+	hud.tutorial_requested.connect(_toggle_tutorial)
 	hud.rotate_requested.connect(func(step: float): camera_yaw += step * PI / 4.0)
 	hud.zoom_requested.connect(func(step: float): camera_zoom = clampf(camera_zoom + step * 2.0, 17.0, 34.0))
 	hud.ghost_toggled.connect(_set_ghost_enabled)
@@ -78,8 +82,21 @@ func _ready() -> void:
 
 func select_course(index: int) -> void:
 	course_index = clampi(index, 0, courses.size() - 1)
+	tutorial = false
 	course = courses[course_index]
 	hud.course_picker.select(course_index)
+	_load_course()
+
+func _toggle_tutorial() -> void:
+	if tutorial:
+		select_course(course_index)
+	else:
+		tutorial = true
+		course = Lesson.layout()
+		_load_course()
+
+func _load_course() -> void:
+	hud.set_tutorial_mode(tutorial)
 	if world != null:
 		remove_child(world)
 		world.queue_free()
@@ -90,11 +107,12 @@ func select_course(index: int) -> void:
 	world.name = "TrainingCourse"
 	add_child(world)
 	_build_course()
-	ghost_track = records.best_ghost(course.id)
-	comparison_splits = records.best_splits(course.id)
+	ghost_track = PackedFloat32Array() if tutorial else records.best_ghost(course.id)
+	comparison_splits = PackedFloat64Array() if tutorial else records.best_splits(course.id)
 	capture = GhostPath.new()
 	last_split_delta = 0.0
 	has_split = false
+	lesson.reset(course.spawn, camera_yaw)
 	state.reset(course.gates.size())
 	resume_point = course.spawn
 	driver.teleport(resume_point)
@@ -178,7 +196,7 @@ func _build_gate(index: int, point: Vector3) -> void:
 	gate_materials.append(material)
 
 func _gate_entered(index: int, body: Node3D) -> void:
-	if body != driver:
+	if body != driver or (tutorial and lesson.step != Lesson.Step.GATES):
 		return
 	if state.phase == State.Phase.RUNNING and index == state.next_gate and index < comparison_splits.size():
 		last_split_delta = state.total() - comparison_splits[index]
@@ -197,22 +215,24 @@ func _on_display_changed() -> void:
 
 func _refresh_gate_visuals() -> void:
 	for i in gate_materials.size():
-		var color := Color("42e4ca") if i == state.next_gate else Color("385266")
+		var is_next := i == state.next_gate and (not tutorial or lesson.step == Lesson.Step.GATES)
+		var color := Color("42e4ca") if is_next else Color("385266")
 		if i < state.next_gate:
 			color = Color("6ea797")
 		gate_materials[i].albedo_color = color
 		gate_materials[i].emission = color
 		if i >= gate_labels.size():
 			continue
-		gate_labels[i].modulate = Color("d9fff4") if i == state.next_gate else Color("7492a0")
-		gate_labels[i].text = (tr("%02d  NEXT") if i == state.next_gate else "%02d") % (i + 1)
+		gate_labels[i].modulate = Color("d9fff4") if is_next else Color("7492a0")
+		gate_labels[i].text = (tr("%02d  NEXT") if is_next else "%02d") % (i + 1)
 
 func _physics_process(delta: float) -> void:
-	state.tick(delta)
+	if not tutorial:
+		state.tick(delta)
 	if driver == null:
 		return
 	driver.enabled = state.phase == State.Phase.RUNNING
-	if driver.enabled:
+	if driver.enabled and not tutorial:
 		capture.capture(state.elapsed, driver.global_position, driver.visual_yaw())
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if not touch_movement.is_zero_approx():
@@ -221,6 +241,10 @@ func _physics_process(delta: float) -> void:
 	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
 	driver.movement = test_movement if test_input_enabled else (right * movement.x + back * movement.y)
 	driver.braking = Input.is_physical_key_pressed(KEY_SPACE) or hud.brake_held
+	if tutorial and driver.enabled and lesson.observe(driver.global_position, driver.velocity, camera_yaw, driver.braking):
+		transient_message = ""
+		message_remaining = 0.0
+		_on_display_changed()
 	if state.phase == State.Phase.RUNNING and driver.position.y < -2.0:
 		recover_driver()
 
@@ -232,6 +256,9 @@ func _process(delta: float) -> void:
 
 func _present_hud() -> void:
 	if hud == null or course.is_empty() or records == null:
+		return
+	if tutorial:
+		hud.refresh_lesson(state, lesson.step, _lesson_message())
 		return
 	var message: String = course.get("subtitle", "")
 	match state.phase:
@@ -254,12 +281,38 @@ func _present_hud() -> void:
 		hud.refresh(state, records.best(course.id), message + ("  |  " + tr(ghost_save_note) if not ghost_save_note.is_empty() else ""))
 		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
 
+func _lesson_message() -> String:
+	if state.phase == State.Phase.READY:
+		return tr("Practice at your own pace. This lesson does not save a time.")
+	if state.phase == State.Phase.PAUSED:
+		return tr("Lesson paused. Resume to keep practicing.")
+	var touch: bool = hud.touch_row.visible
+	match lesson.step:
+		Lesson.Step.MOVE:
+			return tr("Move away from the start with the left pad.") if touch else tr("Move away from the start with WASD or the arrow keys.")
+		Lesson.Step.ORBIT:
+			return tr("Movement complete. Tap an Orbit button to turn the view.") if touch else tr("Movement complete. Right-drag or use Orbit to turn the view.")
+		Lesson.Step.BRAKE:
+			return tr("View turned. Build speed, then hold the brake with your other finger.") if touch else tr("View turned. Build speed, then hold Space to slow down.")
+		Lesson.Step.GATES:
+			return tr("Brake complete. Drive through glowing gate %02d of %02d.") % [state.next_gate + 1, state.gate_count]
+		Lesson.Step.DONE:
+			return tr("Lesson complete. Try a timed trial when you are ready.")
+	return ""
+
 func start_run() -> void:
+	if state.phase != State.Phase.READY:
+		return
 	hud.clear_controls()
 	state.start()
+	if tutorial:
+		state.tick(State.COUNTDOWN_SECONDS)
 
 func restart_run() -> void:
-	select_course(course_index)
+	if tutorial:
+		_load_course()
+	else:
+		select_course(course_index)
 	start_run()
 
 func toggle_pause() -> void:
@@ -269,6 +322,11 @@ func toggle_pause() -> void:
 	driver.velocity = Vector3.ZERO
 
 func recover_driver() -> void:
+	if tutorial:
+		if state.phase == State.Phase.RUNNING:
+			driver.teleport(resume_point)
+			hud.clear_controls()
+		return
 	if state.recover():
 		capture.invalidate()
 		driver.teleport(resume_point)
@@ -276,6 +334,8 @@ func recover_driver() -> void:
 		_show_message("RECOVERED  +3s  /  back to your last checkpoint")
 
 func _on_contact() -> void:
+	if tutorial:
+		return
 	state.add_contact()
 	capture.invalidate()
 	_show_message("OBSTACLE CONTACT  +1s  /  brake for a cleaner line")
@@ -284,6 +344,9 @@ func _finished() -> void:
 	driver.enabled = false
 	driver.velocity = Vector3.ZERO
 	hud.clear_controls()
+	if tutorial:
+		lesson.step = Lesson.Step.DONE
+		return
 	capture.capture(state.elapsed, driver.global_position, driver.visual_yaw(), true)
 	var result: Dictionary = records.consider(course.id, state.total(), state.splits, capture.samples)
 	finish_result = {
@@ -303,6 +366,8 @@ func _finish_text() -> String:
 	return text
 
 func _set_ghost_enabled(enabled: bool) -> void:
+	if tutorial:
+		return
 	ghost_enabled = enabled
 	ghost_save_note = "" if records.set_ghost_enabled(enabled) else "Ghost setting not saved"
 	_update_ghost()

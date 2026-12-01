@@ -7,15 +7,18 @@
 原生 3D 客户端在 [godot/](godot/README.md)。不需要启动下面的 Python 服务或打开浏览器。首屏停在赛前简报：可以直接进入三条[驾驶试炼](godot/training/README.md)，也可以选择 **练习 / 标准** 后点击 **开始比赛**。两个模式都支持简体中文和 English。
 
 - **赛场**：红方由你驾驶，蓝方由游戏控制。留在本方得分区累积分数。右键拖动旋转视角，滚轮缩放；触屏使用双摇杆，拖动空地调整视角。对手出手前有文字提示，开局不会自行消耗比赛时间。
-- **驾驶训练营**：依次穿过编号检查点，比较分段和用时，并在取得无罚时个人最佳成绩后解锁自己的影迹。记录仅保存在本机。
+- **[涂装车库](docs/GODOT_LIVERY_GARAGE.md)**：在赛前简报中打开，旋转查看真实展车。预览原厂钢灰、象牙白线或石墨三线，满意后再应用；红方识别色不变。
+- **驾驶训练营**：可先进入不限时的初学课程，学习驾驶、视角和制动，再进入计时试炼。依次穿过编号检查点，比较分段和用时，并在取得无罚时个人最佳成绩后解锁自己的影迹。记录仅保存在本机。
 - **下载与运行**：在本次更改对应的 [Godot 构建工作流](https://github.com/wsw12321/RM-simulator/actions/workflows/godot.yml) 成功后，下载该运行的 Godot 产物。Windows / Linux 解压对应的压缩包，直接运行其中的程序（游戏资源已内嵌）；Android 安装 ARM64 APK。也可用 Godot **4.3 stable** 打开 `godot/project.godot`。只下载 GitHub 的 Source code 不是下载游戏发行包。
 
 <details>
-<summary>查看原生游戏运行画面：赛前简报与中文驾驶试炼</summary>
+<summary>查看原生游戏运行画面：赛前简报、驾驶试炼与涂装车库</summary>
 
 ![Godot 实际运行的赛前简报：红方机器人位于红色得分区附近，比赛尚未计时](docs/media/godot-briefing.webp)
 
 ![中文驾驶试炼：流线赛道、编号检查点、计时、分段与影迹选项](docs/media/godot-trials-zh.webp)
+
+![可旋转的原生赛车展台，石墨三线涂装与固定红方车号](docs/media/godot-garage.webp)
 
 </details>
 

@@ -3,6 +3,7 @@ extends CanvasLayer
 const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const Language := preload("res://ui/interface_language.gd")
+const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
 const TRIALS := "res://scenes/driving_trials.tscn"
 
@@ -40,6 +41,7 @@ var pace_title: Label
 var practice: Button
 var standard: Button
 var pace_description: Label
+var garage: Button
 var trials: Button
 var language: Button
 var english := true
@@ -215,6 +217,10 @@ func _build_menu() -> void:
 	trials.visible = ResourceLoader.exists(TRIALS)
 	box.add_child(trials)
 	_translated.append([trials, "Driving trials", "驾驶试炼"])
+	garage = UI.button("", _enter_garage)
+	garage.name = "LiveryGarage"
+	box.add_child(garage)
+	_translated.append([garage, "Livery garage", "涂装车库"])
 	language = UI.button("", _switch_language)
 	language.name = "Language"
 	box.add_child(language)
@@ -343,6 +349,12 @@ func _primary() -> void:
 	else:
 		_close_menu()
 
+func _enter_garage() -> void:
+	if not (_ready_to_start() or _finished()):
+		return
+	if get_tree().change_scene_to_file(GARAGE) != OK:
+		meta.text = _t("Could not open the livery garage.", "未能打开涂装车库。")
+
 func _enter_trials() -> void:
 	if not ResourceLoader.exists(TRIALS):
 		return
@@ -411,6 +423,7 @@ func _update_menu() -> void:
 		scroll.custom_minimum_size.y = minf(432, maxf(130, root.size.y - 78))
 	restart.visible = (not ended and not ready_now) or restarting
 	trials.visible = not restarting and ResourceLoader.exists(TRIALS)
+	garage.visible = not restarting and (ready_now or ended)
 	language.visible = not restarting
 	guide.visible = not restarting
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():

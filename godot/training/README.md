@@ -12,6 +12,12 @@ godot --path godot res://scenes/driving_trials.tscn
 
 返回比赛会重新进入主场景，不保留先前正在进行的比赛。切换训练路线、Restart 都会放弃当前训练成绩，重新倒数；只保存完整通过全部关卡的最佳成绩。
 
+## 驾驶入门
+
+在试炼入口选择 **驾驶入门 / Driving basics**，再点 **开始练习**。在独立的两检查点场地，按提示做四件事：驶离起点、转动视角、先加速再制动、穿过两道发光检查点。
+
+练习没有倒计时和罚时，操作失误可以复位或重开，不会修改最快成绩、分段记录或影迹。完成后点 **计时试炼 / Timed trials** 回到原先选中的路线。手机左侧摇杆和右侧制动支持双指同时操作；旋转按钮可以更换视角。
+
 ## 玩法
 
 - **Flow**：基础转弯和加减速；金牌 7.5 秒，银牌 11 秒。
@@ -72,5 +78,13 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost
 ```
 
 预期 `DRIVING_GHOST_OK checks=55 courses=3`，真实走完三条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+
+驾驶入门入口级回归：
+
+```sh
+godot --headless --path godot --fixed-fps 60 --script res://tests/training/tutorial_smoke.gd
+```
+
+预期 `DRIVING_TUTORIAL_OK checks=24 failures=0`，覆盖按键实际移动、旋转、双指驾驶与制动、顺序检查点、中英文界面切换，以及完成练习后最快成绩文件字节不变。设 `RM_TUTORIAL_CAPTURE_DIR` 后用带显示的 Godot 启动，可在测试中额外输出桌面与触控界面的截图。
 
 尚未在 Android 真机/模拟器和 Windows 原生二进制上验收；此处的合成触屏事件测试不能替代设备验收。金银目标是当前关卡设计值，不是通过大量玩家测试校准的评级。
