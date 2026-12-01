@@ -552,3 +552,39 @@ msgstr "蓝方准备出手"
 
 msgid "%s  /  %d HP remaining"
 msgstr "%s  /  剩余耐久 %d"
+
+msgid "Controls & settings"
+msgstr "操作与设置"
+
+msgid "Match audio"
+msgstr "比赛音效"
+
+msgid "Apply match audio"
+msgstr "应用比赛音效"
+
+msgid "Sound cue volume"
+msgstr "提示音音量"
+
+msgid "Hear match start, your scoring zone and the result. On-screen cues always stay visible."
+msgstr "开赛、进出己方计分区和赛果均有提示音。屏幕提示始终可见。"
+
+msgid "Mute sound cues"
+msgstr "静音"
+
+msgid "Play sample"
+msgstr "试听"
+
+msgid "Reset audio"
+msgstr "重置音效"
+
+msgid "These audio settings stay on this device."
+msgstr "音效设置仅保存在本机。"
+
+msgid "Match audio changes are not saved yet."
+msgstr "比赛音效未保存。"
+
+msgid "Not saved. Current match audio is unchanged."
+msgstr "未保存，当前音效保持不变。"
+
+msgid "Another tab has unsaved changes."
+msgstr "其他选项卡中有未保存的更改。"

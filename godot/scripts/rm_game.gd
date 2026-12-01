@@ -7,6 +7,7 @@ const TouchControls := preload("res://scripts/touch_controls.gd")
 const ArenaNavigation := preload("res://scripts/arena_navigation.gd")
 const ArenaCatalog := preload("res://scripts/arena_catalog.gd")
 const GamepadControls := preload("res://ui/gamepad_controls.gd")
+const MatchAudio := preload("res://audio/match_audio.gd")
 const MATCH_DURATION := 420.0
 const OPPONENT_OPENING_DELAY := 3.0
 const OPPONENT_FIRE_INTERVAL := 1.2
@@ -50,6 +51,7 @@ var _virtual_aim := Vector2.ZERO
 var _has_virtual_aim := false
 var navigation: Node3D
 var _gamepad: GamepadControls
+var match_audio: MatchAudio
 var gamepad_enabled: bool:
     get:
         return is_instance_valid(_gamepad) and _gamepad.enabled
@@ -67,6 +69,10 @@ func _ready() -> void:
     _gamepad.name = "GamepadControls"
     _gamepad.game = self
     add_child(_gamepad)
+    match_audio = MatchAudio.new()
+    match_audio.name = "MatchAudio"
+    add_child(match_audio)
+    match_audio.bind(self)
     hud.call("bind_game", self)
     var controls := TouchControls.new()
     controls.name = "TouchControls"
@@ -350,6 +356,7 @@ func _finish_match(winner: int, reason: String, result_reason: StringName = &"co
 func reset_match() -> void:
     var had_result := not _match_result.is_empty()
     _match_result = _empty_match_result()
+    match_audio.reset_round()
     _clear_commands()
     for projectile in projectiles.duplicate():
         if is_instance_valid(projectile):

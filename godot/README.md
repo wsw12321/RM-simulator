@@ -44,11 +44,19 @@ The arena opens a native result when the round ends. The result names the winner
 
 **Back to race desk** (or Escape) keeps the finished round in place and preserves the garage, trials, input guide, and language controls. You can reopen the same result there. **Set up rematch** resets to a stopped briefing on the same arena and waits for an explicit start. Results are session-only; the match view does not create driving records or send telemetry. Narrow views support touch scrolling or Page Up / Page Down.
 
-## Controls and camera
+## Controls and settings
 
-Open **Controls & camera / 操作与镜头** in the briefing or paused menu. Camera settings let you adjust look speed in 25% steps, reverse either orbit direction, or reduce camera easing. Apply saves the settings locally without changing zoom controls or gameplay speed. Back or Escape discards un-applied edits and returns to the menu, not to live play. Restore camera defaults also requires Apply. The original settings remain the default, and these settings affect the arena camera, not the separate driving-trials scene.
+Open **Controls & settings / 操作与设置** in the briefing or paused menu. Camera settings let you adjust look speed in 25% steps, reverse either orbit direction, or reduce camera easing. Apply saves the settings locally without changing zoom controls or gameplay speed. Back or Escape discards un-applied edits and returns to the menu, not to live play. Restore camera defaults also requires Apply. The original settings remain the default, and these settings affect the arena camera, not the separate driving-trials scene.
 
 Input guide shows mouse/keyboard and touch separately. The scoreboard labels the player and computer opponent in text. On desktop, the guide also has an optional controller toggle, off by default and reset when you leave the arena scene. A standard left stick drives, right stick orbits, and D-pad/A/B navigate menus. Start pauses or resumes; it does not start a ready match by itself. Firing still uses mouse or Space. Raw joypad routing is tested in Godot; physical controller models have not been individually validated.
+
+## Match audio
+
+The **Match audio / 比赛音效** tab has a volume slider, mute, and a short sample. Default cue volume is 25%. Use a touch tap or horizontal drag on the slider, or focus it and use the left/right arrows. A vertical swipe still scrolls the panel. The sample auditions the draft; **Apply** writes and activates it on this device, independently of camera settings. Back or Escape stops the sample and discards unapplied changes. Muting keeps the previous volume setting. All matching on-screen cues remain visible if the sound is off.
+
+Quiet cues play at actual match start, when your own scoring-zone state changes and settles, and on a completed match with an official rule result. Pause, focus loss and leaving the arena stop the sound; resuming does not replay the start cue. There is no background music, voice, haptic output, device-volume change, new permission or external audio download.
+
+The five WAVs under `audio/` are original mono PCM synthesized from this project's [waveform score](../tools/generate_match_audio.py), with smooth envelopes and no third-party sounds, voice or samples. There are no additional third-party audio license notices. Run `python tools/generate_match_audio.py --check` to verify the shipped files. A graphical Linux run of `res://tests/match_audio_desk.gd` with `RM_AUDIO_MIX_CHECK=1` samples the native mixer to verify mute and gain; it does not measure physical speakers.
 
 ## What owns gameplay?
 

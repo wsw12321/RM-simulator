@@ -1,17 +1,20 @@
 extends PanelContainer
-## Camera edits are staged in a paused panel and applied only after a local save.
+## Camera and match cue edits are staged independently and only applied after a local save.
 signal close_requested
 const UI := preload("res://visual/pitwall_ui.gd")
 const TouchScroll := preload("res://ui/touch_scroll.gd")
 const Preferences := preload("res://settings/camera_preferences.gd")
+const MatchAudioDesk := preload("res://settings/match_audio_desk.gd")
 
 var game: Node3D
 var camera: Node3D
 var scroll: ScrollContainer
 var view_page: VBoxContainer
 var help_page: VBoxContainer
+var audio_page: MatchAudioDesk
 var camera_tab: Button
 var help_tab: Button
+var audio_tab: Button
 var slower: Button
 var faster: Button
 var speed: Label
@@ -28,7 +31,8 @@ var gamepad_toggle: Button
 var prefs_path := Preferences.FILE_PATH
 var draft: Dictionary = Preferences.defaults()
 var saved: Dictionary = Preferences.defaults()
-var showing_help := false
+var active_page: StringName = &"camera"
+var _available := Vector2.ZERO
 var feedback_key := ""
 var _copy: Array = []
 
@@ -44,14 +48,15 @@ func _ready() -> void:
 	badge.add_theme_stylebox_override("panel", UI.style(Color("#263c43"), Color("#407779"), 7, 4, 5))
 	headline.add_child(badge)
 	badge.add_child(UI.label("RM", 15, UI.MINT, true))
-	var title := _label(headline, "Controls & camera", 23, UI.WHITE, true)
+	var title := _label(headline, "Controls & settings", 23, UI.WHITE, true)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	var tabs := UI.hbox(7)
 	body.add_child(tabs)
-	camera_tab = _tab(tabs, "Camera settings", false, "CameraTab")
-	help_tab = _tab(tabs, "Input guide", true, "InputGuideTab")
+	camera_tab = _tab(tabs, "Camera settings", &"camera", "CameraTab")
+	help_tab = _tab(tabs, "Input guide", &"guide", "InputGuideTab")
+	audio_tab = _tab(tabs, "Match audio", &"audio", "MatchAudioTab")
 	body.add_child(UI.rule(UI.STROKE))
 	scroll = TouchScroll.new()
 	scroll.name = "ControlDeskScroll"
@@ -67,6 +72,9 @@ func _ready() -> void:
 	help_page = UI.vbox(8)
 	contents.add_child(help_page)
 	_build_help()
+	audio_page = MatchAudioDesk.new()
+	contents.add_child(audio_page)
+	audio_page.changed.connect(_on_audio_changed)
 
 	feedback = UI.label("", 14, UI.SOFT)
 	feedback.name = "CameraSaveFeedback"
@@ -81,26 +89,34 @@ func _ready() -> void:
 	back_button.size_flags_horizontal = SIZE_EXPAND_FILL
 	apply_button.size_flags_horizontal = SIZE_EXPAND_FILL
 	hide()
-	_show_page(false)
+	_show_page(&"camera")
 
 func bind(owner_node: Node3D) -> void:
 	game = owner_node
 	camera = game.get("camera_rig") as Node3D
+	audio_page.bind(game.get("match_audio") as Node)
 	_sync()
 
 func fit(available: Vector2) -> void:
+	_available = available
 	custom_minimum_size.x = minf(560.0, available.x - 22.0)
-	headline.visible = available.y >= 300.0
-	var chrome := 226.0 if headline.visible else 190.0
-	scroll.custom_minimum_size.y = clampf(available.y - chrome, 44.0, 365.0)
+	var audio_selected := active_page == &"audio"
+	var compact_audio := audio_selected and available.y < 420.0
+	# At phone height the tab name already provides the context. Use that
+	# space for the whole mute target rather than a clipped second row.
+	headline.visible = available.y >= 300.0 and not compact_audio
+	var chrome := 178.0 if compact_audio else (226.0 if headline.visible else 190.0)
+	var cap := 288.0 if audio_selected else 365.0
+	scroll.custom_minimum_size.y = clampf(available.y - chrome, 44.0, cap)
 
 func open() -> void:
 	if not is_instance_valid(camera):
 		return
 	saved = camera.view_preferences()
 	draft = saved.duplicate()
+	audio_page.discard()
 	feedback_key = ""
-	_show_page(false)
+	_show_page(&"camera")
 	show()
 	_focus_back.call_deferred()
 
@@ -110,13 +126,14 @@ func _focus_back() -> void:
 
 func discard_and_hide() -> void:
 	hide()
+	audio_page.discard()
 	draft = saved.duplicate()
 	feedback_key = ""
 
 func refresh_language() -> void:
 	for item in _copy:
 		item[0].text = tr(item[1])
-	apply_button.tooltip_text = tr("Apply camera changes")
+	audio_page.refresh_language()
 	_sync()
 
 func _build_camera() -> void:
@@ -204,8 +221,8 @@ func _button(to: Control, key: String, action: Callable, node_name: String, prim
 		_copy.append([button, key])
 	return button
 
-func _tab(to: HBoxContainer, key: String, help: bool, node_name: String) -> Button:
-	var button := _button(to, key, func(): _show_page(help), node_name)
+func _tab(to: HBoxContainer, key: String, page: StringName, node_name: String) -> Button:
+	var button := _button(to, key, func(): _show_page(page), node_name)
 	button.toggle_mode = true
 	button.size_flags_horizontal = SIZE_EXPAND_FILL
 	button.add_theme_stylebox_override("pressed", UI.style(Color("#25443f"), UI.MINT, 8, 6))
@@ -217,12 +234,20 @@ func _toggle(to: Control, key: String, node_name: String) -> Button:
 	button.add_theme_stylebox_override("pressed", UI.style(Color("#25443f"), UI.MINT, 9, 6))
 	return button
 
-func _show_page(help: bool) -> void:
-	showing_help = help
-	view_page.visible = not help
-	help_page.visible = help
-	camera_tab.set_pressed_no_signal(not help)
-	help_tab.set_pressed_no_signal(help)
+func _show_page(next: StringName) -> void:
+	if active_page == &"audio" and next != &"audio":
+		audio_page.stop_preview()
+	if active_page != next:
+		feedback_key = ""
+	active_page = next
+	view_page.visible = next == &"camera"
+	help_page.visible = next == &"guide"
+	audio_page.visible = next == &"audio"
+	camera_tab.set_pressed_no_signal(view_page.visible)
+	help_tab.set_pressed_no_signal(help_page.visible)
+	audio_tab.set_pressed_no_signal(audio_page.visible)
+	if _available != Vector2.ZERO:
+		fit(_available)
 	scroll.scroll_vertical = 0
 	scroll.set_deferred("scroll_vertical", 0)
 	_sync()
@@ -242,7 +267,16 @@ func _restore_defaults() -> void:
 	feedback_key = ""
 	_sync()
 
+func _on_audio_changed() -> void:
+	feedback_key = ""
+	_sync()
+
 func _apply() -> void:
+	if active_page == &"audio":
+		if audio_page.dirty():
+			feedback_key = "Saved on this device." if audio_page.save_and_apply() == OK else "Not saved. Current match audio is unchanged."
+			_sync()
+		return
 	if not is_instance_valid(camera) or draft == saved:
 		return
 	if Preferences.save(draft, prefs_path) != OK:
@@ -262,17 +296,27 @@ func _toggle_gamepad() -> void:
 func _sync() -> void:
 	if not is_instance_valid(feedback):
 		return
-	var dirty := saved != draft
+	var camera_dirty := saved != draft
+	var audio_dirty: bool = audio_page.dirty()
+	var audio_selected := active_page == &"audio"
 	speed.text = "%d%%" % draft.sensitivity_percent
 	slower.disabled = draft.sensitivity_percent <= 50
 	faster.disabled = draft.sensitivity_percent >= 200
 	defaults_button.disabled = draft == Preferences.defaults()
-	apply_button.disabled = not dirty
-	back_button.text = tr("Discard changes") if dirty else tr("Back")
+	apply_button.disabled = not (audio_dirty if audio_selected else camera_dirty)
+	apply_button.tooltip_text = tr("Apply match audio") if audio_selected else tr("Apply camera changes")
+	back_button.text = tr("Discard changes") if camera_dirty or audio_dirty else tr("Back")
 	_toggle_copy(invert_x, "Invert horizontal", draft.invert_x)
 	_toggle_copy(invert_y, "Invert vertical", draft.invert_y)
 	_toggle_copy(motion, "Reduce camera easing", draft.reduced_motion)
-	var message := feedback_key if not feedback_key.is_empty() else ("Camera changes are not saved yet." if dirty else "")
+	var message := feedback_key
+	if message.is_empty():
+		if audio_selected and audio_dirty:
+			message = "Match audio changes are not saved yet."
+		elif not audio_selected and camera_dirty:
+			message = "Camera changes are not saved yet."
+		elif camera_dirty or audio_dirty:
+			message = "Another tab has unsaved changes."
 	feedback.text = tr(message) if not message.is_empty() else ""
 	feedback.modulate = UI.MINT if feedback_key.begins_with("Saved") else UI.GOLD
 	var available := is_instance_valid(game) and game.has_method("set_gamepad_enabled") and not OS.has_feature("mobile")
