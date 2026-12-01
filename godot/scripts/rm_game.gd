@@ -1,4 +1,6 @@
 extends Node3D
+signal match_result_changed
+
 const RobotActorScene := preload("res://scripts/robot_actor.gd")
 const ProjectileScene := preload("res://scripts/projectile.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
@@ -27,6 +29,12 @@ var opponent_winding_up := false
 var opponent_shot_in := 0.0
 var match_finished := false
 var winner_team := -1
+var _match_result: Dictionary = _empty_match_result()
+## Frozen facts from the first terminal rule of this virtual match. Never a
+## live scoreboard or persisted record; a new match gets a new empty snapshot.
+var match_result: Dictionary:
+    get:
+        return _match_result
 var score := [0, 0]
 var events: Array[String] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -114,7 +122,7 @@ func _physics_process(delta: float) -> void:
         _update_commands()
         _update_objectives(delta)
         if elapsed >= MATCH_DURATION:
-            _finish_match(-1 if score[0] == score[1] else (0 if score[0] > score[1] else 1), "Time limit")
+            _finish_match(-1 if score[0] == score[1] else (0 if score[0] > score[1] else 1), "Time limit", &"time_limit")
     hud.call("refresh")
 
 func _input(event: InputEvent) -> void:
@@ -302,7 +310,31 @@ func set_running(value: bool) -> void:
     _log_event("Simulation " + ("resumed" if running else "paused"))
     hud.call("refresh")
 
-func _finish_match(winner: int, reason: String) -> void:
+static func _empty_match_result() -> Dictionary:
+    var result: Dictionary = {}
+    result.make_read_only()
+    return result
+
+func _snapshot_match_result(result_reason: StringName, disabled_team: int) -> Dictionary:
+    # Capture scalar values only, so callers cannot change the game through a
+    # nested collection or a live actor reference. Unknown callers retain the
+    # conservative "completed" reason rather than parsing their display text.
+    var result := {
+        "reason": result_reason,
+        "winner_team": winner_team,
+        "elapsed_ms": roundi(elapsed * 1000.0),
+        "score_red": int(score[0]),
+        "score_blue": int(score[1]),
+        "hp_red": int(robots[0].get("hp")),
+        "hp_blue": int(robots[1].get("hp")),
+        "disabled_team": disabled_team,
+        "arena_id": _arena_id,
+        "practice_mode": practice_mode,
+    }
+    result.make_read_only()
+    return result
+
+func _finish_match(winner: int, reason: String, result_reason: StringName = &"completed", disabled_team: int = -1) -> void:
     if match_finished:
         return
     match_finished = true
@@ -312,8 +344,12 @@ func _finish_match(winner: int, reason: String) -> void:
     opponent_shot_in = 0.0
     _clear_commands()
     _log_event(reason + " · " + ("Draw" if winner < 0 else ("RED wins" if winner == 0 else "BLUE wins")) + " · Restart to play again")
+    _match_result = _snapshot_match_result(result_reason, disabled_team)
+    match_result_changed.emit()
 
 func reset_match() -> void:
+    var had_result := not _match_result.is_empty()
+    _match_result = _empty_match_result()
     _clear_commands()
     for projectile in projectiles.duplicate():
         if is_instance_valid(projectile):
@@ -336,13 +372,15 @@ func reset_match() -> void:
     winner_team = -1
     _spawn_match()
     hud.call("refresh")
+    if had_result:
+        match_result_changed.emit()
 
 func _on_robot_hp_changed(actor: Node) -> void:
     _log_event(str(actor.get("display_name")) + " HP " + str(actor.get("hp")))
 
 func _on_robot_disabled(actor: Node) -> void:
     _log_event(str(actor.get("display_name")) + " disabled")
-    _finish_match(1 - int(actor.get("team")), "Robot disabled")
+    _finish_match(1 - int(actor.get("team")), "Robot disabled", &"disabled", int(actor.get("team")))
 
 func _log_event(message: String) -> void:
     events.push_front(message)
