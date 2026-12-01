@@ -1,6 +1,8 @@
 extends Node3D
 const RobotActorScene := preload("res://scripts/robot_actor.gd")
 const ProjectileScene := preload("res://scripts/projectile.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
+const MATCH_DURATION := 420.0
 
 @onready var arena: Node3D = $Arena
 @onready var camera_rig: Node3D = $CameraRig
@@ -10,17 +12,33 @@ var robots: Array[Node] = []
 var projectiles: Array[Node] = []
 var elapsed: float = 0.0
 var running := true
+var match_finished := false
+var winner_team := -1
 var score := [0, 0]
 var events: Array[String] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _score_progress := [0.0, 0.0]
+var _mouse_fire := false
+var _keyboard_fire := false
+var _virtual_move := Vector2.ZERO
+var _virtual_fire := false
+var _virtual_aim := Vector2.ZERO
+var _has_virtual_aim := false
 
 func _ready() -> void:
     rng.seed = 2027
-    _spawn_robot(0, 0, "RED-01", Vector3(-6.5, 0.0, 0.0))
-    _spawn_robot(1, 1, "BLUE-01", Vector3(6.5, 0.0, 0.0))
+    _spawn_match()
     camera_rig.call("focus", Vector3.ZERO)
     hud.call("bind_game", self)
-    _log_event("RM Tactics Lab · native Godot 3D simulation online")
+    var controls := TouchControls.new()
+    controls.name = "TouchControls"
+    add_child(controls)
+    controls.bind_game(self)
+
+func _spawn_match() -> void:
+    _spawn_robot(0, 0, "RED-01", Vector3(-6.5, 0.0, 0.0))
+    _spawn_robot(1, 1, "BLUE-01", Vector3(6.5, 0.0, 0.0))
+    _log_event("Training match ready · WASD move · LMB fire · RMB orbit")
 
 func _spawn_robot(id: int, team: int, label: String, spawn_position: Vector3) -> void:
     var robot: Node = RobotActorScene.new()
@@ -32,79 +50,173 @@ func _spawn_robot(id: int, team: int, label: String, spawn_position: Vector3) ->
     robots.append(robot)
 
 func _physics_process(delta: float) -> void:
-    if not running:
-        return
-    elapsed += delta
-    _update_commands()
-    _update_objectives(delta)
-    if elapsed > 420.0:
-        running = false
-        _log_event("420s match limit reached")
+    if running and not match_finished:
+        elapsed = minf(elapsed + delta, MATCH_DURATION)
+        _update_commands()
+        _update_objectives(delta)
+        if elapsed >= MATCH_DURATION:
+            _finish_match(-1 if score[0] == score[1] else (0 if score[0] > score[1] else 1), "Time limit")
     hud.call("refresh")
 
+func _input(event: InputEvent) -> void:
+    # UI can consume releases, so clear held state before GUI routing.
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+        _mouse_fire = false
+    elif event is InputEventKey and event.physical_keycode == KEY_SPACE and not event.pressed:
+        _keyboard_fire = false
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        _mouse_fire = running and not match_finished
+        _has_virtual_aim = false
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseMotion:
+        _has_virtual_aim = false
+    elif event is InputEventKey and event.pressed and not event.echo:
+        match event.physical_keycode:
+            KEY_SPACE:
+                _keyboard_fire = running and not match_finished
+            KEY_ESCAPE, KEY_P:
+                if hud.has_method("toggle_menu"):
+                    hud.call("toggle_menu")
+                else:
+                    set_running(not running)
+            KEY_R:
+                if match_finished:
+                    reset_match()
+            _:
+                return
+        get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+        set_running(false)
+
 func _update_commands() -> void:
-    if robots.is_empty():
+    if robots.size() < 2:
         return
     var red: Node = robots[0]
-    var move: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+    var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+    if _virtual_move.length_squared() > move.length_squared():
+        move = _virtual_move
+    var world_move: Vector2 = camera_rig.call("movement_to_world", move)
     var aim := _aim_point()
-    red.call("set_command", move, aim, Input.is_action_pressed("fire"))
-    if robots.size() > 1:
-        var blue: Node = robots[1]
-        var red_position: Vector3 = red.get("global_position")
-        var blue_position: Vector3 = blue.get("global_position")
-        var to_red: Vector3 = red_position - blue_position
-        var ai_move := Vector2(to_red.x, to_red.z).normalized()
-        var should_fire := to_red.length() < 10.0
-        blue.call("set_command", ai_move, red_position, should_fire)
+    # Do not keep firing through a menu if a press began on the arena.
+    var ui_hovered := get_viewport().gui_get_hovered_control() != null
+    red.call("set_command", world_move, aim, (_mouse_fire and not ui_hovered) or _keyboard_fire or _virtual_fire)
+    var blue: Node = robots[1]
+    var red_position: Vector3 = red.get("global_position")
+    var blue_position: Vector3 = blue.get("global_position")
+    var to_red: Vector3 = red_position - blue_position
+    var ai_move := Vector2(to_red.x, to_red.z).normalized()
+    if to_red.length() < 4.0:
+        ai_move = Vector2.ZERO
+    blue.call("set_command", ai_move, red_position, to_red.length() < 10.0)
 
 func _aim_point() -> Vector3:
-    var camera: Camera3D = get_viewport().get_camera_3d()
+    var camera := get_viewport().get_camera_3d()
     if camera == null:
         return Vector3.ZERO
-    var mouse: Vector2 = get_viewport().get_mouse_position()
-    var origin: Vector3 = camera.project_ray_origin(mouse)
-    var direction: Vector3 = camera.project_ray_normal(mouse)
-    var plane: Plane = Plane(Vector3.UP, 0.0)
-    var hit: Variant = plane.intersects_ray(origin, direction)
+    var pointer := _virtual_aim if _has_virtual_aim else get_viewport().get_mouse_position()
+    var origin := camera.project_ray_origin(pointer)
+    var direction := camera.project_ray_normal(pointer)
+    var hit: Variant = Plane(Vector3.UP, 0.7).intersects_ray(origin, direction)
     return hit if hit != null else Vector3.ZERO
 
+func set_virtual_move(movement: Vector2) -> void:
+    _virtual_move = movement.limit_length(1.0)
+
+func set_virtual_fire(fire: bool) -> void:
+    _virtual_fire = fire and running and not match_finished
+
+func set_virtual_aim(screen_position: Vector2) -> void:
+    _virtual_aim = screen_position
+    _has_virtual_aim = true
+
+func clear_virtual_input() -> void:
+    _virtual_move = Vector2.ZERO
+    _virtual_fire = false
+    _has_virtual_aim = false
+
+func _clear_commands() -> void:
+    _mouse_fire = false
+    _keyboard_fire = false
+    clear_virtual_input()
+    var controls := get_node_or_null("TouchControls")
+    if controls != null:
+        controls.call("release_all")
+    for robot in robots:
+        if is_instance_valid(robot):
+            robot.call("set_command", Vector2.ZERO, robot.global_position, false)
+            robot.set("velocity", Vector3.ZERO)
+
 func spawn_projectile(shooter: Node, target: Vector3) -> void:
+    if not running or match_finished or not is_instance_valid(shooter) or bool(shooter.get("disabled_state")):
+        return
     var projectile: Node = ProjectileScene.new()
     arena.add_child(projectile)
     projectile.call("configure", shooter.get("global_position"), target, shooter.get("team"), shooter)
     projectiles.append(projectile)
+    projectile.tree_exiting.connect(_forget_projectile.bind(projectile), CONNECT_ONE_SHOT)
+
+func _forget_projectile(projectile: Node) -> void:
+    projectiles.erase(projectile)
 
 func _update_objectives(delta: float) -> void:
-    for team in range(2):
+    for team in range(mini(robots.size(), 2)):
         var actor: Node = robots[team]
         if bool(actor.get("disabled_state")):
             continue
-        if bool(arena.call("is_inside_zone", actor.get("global_position"), team)):
-            score[team] += int(delta * 10.0)
+        var zones: Array = arena.get("zones")
+        if team < zones.size() and zones[team].overlaps_body(actor):
+            _score_progress[team] += delta * 10.0
+            score[team] = int(floor(_score_progress[team] + 0.000001))
 
 func set_running(value: bool) -> void:
+    if match_finished:
+        return
+    if running == value:
+        return
     running = value
+    _clear_commands()
+    camera_rig.call("cancel_gesture")
     _log_event("Simulation " + ("resumed" if running else "paused"))
+    hud.call("refresh")
+
+func _finish_match(winner: int, reason: String) -> void:
+    if match_finished:
+        return
+    match_finished = true
+    running = false
+    winner_team = winner
+    _clear_commands()
+    _log_event(reason + " · " + ("Draw" if winner < 0 else ("RED wins" if winner == 0 else "BLUE wins")) + " · Restart to play again")
 
 func reset_match() -> void:
-    for projectile in projectiles:
+    _clear_commands()
+    for projectile in projectiles.duplicate():
         if is_instance_valid(projectile):
-            projectile.queue_free()
+            projectile.free()
     projectiles.clear()
     for robot in robots:
-        robot.queue_free()
+        robot.free()
     robots.clear()
     elapsed = 0.0
     score = [0, 0]
+    _score_progress = [0.0, 0.0]
+    events.clear()
     running = true
-    _ready()
+    match_finished = false
+    winner_team = -1
+    _spawn_match()
+    hud.call("refresh")
 
 func _on_robot_hp_changed(actor: Node) -> void:
     _log_event(str(actor.get("display_name")) + " HP " + str(actor.get("hp")))
 
 func _on_robot_disabled(actor: Node) -> void:
     _log_event(str(actor.get("display_name")) + " disabled")
+    _finish_match(1 - int(actor.get("team")), "Robot disabled")
 
 func _log_event(message: String) -> void:
     events.push_front(message)

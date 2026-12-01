@@ -13,4 +13,5 @@ func _init() -> void:
 	var replay := bridge.export_replay()
 	assert(replay["profile"] == "sandbox-v1")
 	print("RM_SIM_BRIDGE_OK tick=%d transport=%s" % [advanced["tick"], advanced["transport"]])
+	bridge.free()
 	quit()

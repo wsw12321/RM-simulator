@@ -27,20 +27,23 @@ func configure(id: int, faction: int, label: String, owner: Node) -> void:
     display_name = label
     game = owner
     collision_layer = 2
-    collision_mask = 1
+    collision_mask = 1 | 2
+    motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
     _build_collision()
     _build_visual()
 
 func _build_collision() -> void:
     var shape := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.55
-    capsule.height = 0.9
+    capsule.radius = 0.5
+    capsule.height = 1.1
     shape.shape = capsule
     shape.position.y = 0.55
     add_child(shape)
 
 func _build_visual() -> void:
+    if DisplayServer.get_name() == "headless":
+        return
     base_material = StandardMaterial3D.new()
     base_material.albedo_color = Color("#ff5367") if team == 0 else Color("#4ca7ff")
     base_material.metallic = 0.68
@@ -60,7 +63,6 @@ func _build_visual() -> void:
     torus.outer_radius = 0.82
     ring.mesh = torus
     ring.position.y = 0.18
-    ring.rotation_degrees.x = 90
     ring.material_override = _emissive_material(base_material.albedo_color, 2.5)
     add_child(ring)
     turret_mesh = MeshInstance3D.new()
@@ -93,21 +95,20 @@ func set_command(movement: Vector2, target: Vector3, fire: bool) -> void:
     fire_requested = fire
 
 func _physics_process(delta: float) -> void:
-    if disabled_state:
+    if disabled_state or (is_instance_valid(game) and not bool(game.get("running"))):
         velocity = Vector3.ZERO
         return
     fire_cooldown = maxf(0.0, fire_cooldown - delta)
     var desired := Vector3(move_input.x, 0.0, move_input.y) * speed
     velocity = velocity.move_toward(desired, acceleration * delta)
     move_and_slide()
-    var half: Vector2 = Vector2(22.0, 14.0) * 0.5 - Vector2(1.0, 1.0)
-    global_position.x = clampf(global_position.x, -half.x, half.x)
-    global_position.z = clampf(global_position.z, -half.y, half.y)
     if desired.length_squared() > 0.02:
         var facing := Vector3(desired.x, 0.0, desired.z)
         rotation.y = lerp_angle(rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 9.0))
-    if turret_mesh and aim_point != Vector3.ZERO:
-        turret_mesh.look_at(aim_point + Vector3.UP * 0.85, Vector3.UP)
+    if turret_mesh:
+        var flat_target := Vector3(aim_point.x, turret_mesh.global_position.y, aim_point.z)
+        if turret_mesh.global_position.distance_squared_to(flat_target) > 0.001:
+            turret_mesh.look_at(flat_target, Vector3.UP)
     if fire_requested and fire_cooldown <= 0.0:
         _fire()
     fire_requested = false

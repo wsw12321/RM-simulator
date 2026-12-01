@@ -8,11 +8,19 @@ on:
     paths:
       - 'godot/**'
       - 'tools/package_godot_release.py'
+      - 'tools/check_godot_probe.py'
+      - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
       - '.github/workflows/godot.yml'
   pull_request:
     paths:
       - 'godot/**'
       - 'tools/package_godot_release.py'
+      - 'tools/check_godot_probe.py'
+      - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
 
@@ -143,7 +151,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --path godot --editor --quit             --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --import-only --timeout 90
+          python -m unittest discover -s tests -p test_godot_probe.py
+          python -m unittest discover -s tests -p test_android_launcher.py
 
       - name: Run headless Godot smoke
         shell: bash
@@ -151,25 +161,30 @@ jobs:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          if [[ -f godot/scripts/smoke.gd ]]; then
-            "$GODOT_BIN" --headless --path godot --script scripts/smoke.gd \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          elif [[ -f godot/smoke.gd ]]; then
-            "$GODOT_BIN" --headless --path godot --script smoke.gd \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          else
-            "$GODOT_BIN" --headless --path godot --editor --quit \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          fi
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK --expect GODOT_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --scene res://scenes/main.tscn --frames 8
 
-      - name: Smoke visual showcase scene
+      - name: Verify playable controls and driving trials
         shell: bash
         env:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          timeout 20s "$GODOT_BIN" --headless --path godot --scene scenes/rmuc_visual_showcase.tscn --quit-after 1 \
-            --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK
+
+      # This is a scene lifecycle check, not rendered visual acceptance.
+      - name: Instantiate visual showcase headlessly
+        shell: bash
+        env:
+          RM_HEADLESS_SMOKE: "1"
+        run: |
+          set -euo pipefail
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --scene res://scenes/rmuc_visual_showcase.tscn --frames 2 --timeout 20
 
       - name: Run migration probes
         shell: bash
@@ -177,12 +192,11 @@ jobs:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          common=(--headless --path godot --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility)
-          "$GODOT_BIN" "${common[@]}" --script qa_smoke.gd
-          "$GODOT_BIN" "${common[@]}" --script rm_sim_bridge_probe.gd
-          "$GODOT_BIN" "${common[@]}" --script http_bridge_probe.gd
-          "$GODOT_BIN" "${common[@]}" --script tests/smoke.gd
-          "$GODOT_BIN" "${common[@]}" --script tests/qa_adapter.gd
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://qa_smoke.gd --expect GODOT_QA_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://rm_sim_bridge_probe.gd --expect RM_SIM_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://http_bridge_probe.gd --expect RM_SIM_HTTP_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/smoke.gd --expect GODOT_RM_SIM_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/qa_adapter.gd --expect GODOT_ADAPTER_QA_OK
 
       - name: Export desktop and Android packages
         shell: bash
@@ -202,6 +216,11 @@ jobs:
           test -s "$export_root/rmuc-tactics-lab-godot-linux-x86_64"
           test -s "$export_root/rmuc-tactics-lab-godot-windows-x86_64.exe"
           test -s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk"
+          # apkanalyzer ships next to the sdkmanager already used by this job.
+          analyzer="$(dirname "$(command -v sdkmanager)")/apkanalyzer"
+          test -x "$analyzer"
+          "$analyzer" manifest print "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" > "$RUNNER_TEMP/rm-launcher.xml"
+          python tools/check_android_launcher.py "$RUNNER_TEMP/rm-launcher.xml"
           unzip -tq "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" >/dev/null
           test "$(stat -c %s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk")" -le 104857600
           chmod +x "$export_root/rmuc-tactics-lab-godot-linux-x86_64"

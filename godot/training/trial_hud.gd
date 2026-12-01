@@ -1,0 +1,183 @@
+extends CanvasLayer
+const TouchPad := preload("res://training/trial_touch_pad.gd")
+const HoldButton := preload("res://training/trial_hold_button.gd")
+const State := preload("res://training/trial_state.gd")
+signal start_requested
+signal pause_requested
+signal restart_requested
+signal recover_requested
+signal exit_requested
+signal course_selected(index: int)
+signal rotate_requested(step: float)
+signal zoom_requested(step: float)
+signal movement_changed(value: Vector2)
+var timer_label: Label
+var detail_label: Label
+var best_label: Label
+var status_label: Label
+var start_button: Button
+var pause_button: Button
+var recover_button: Button
+var course_picker: OptionButton
+var touch_pad: Control
+var brake_held := false
+var brake_button: Button
+var top_margin: MarginContainer
+var footer: MarginContainer
+var screen_root: Control
+var touch_row: HBoxContainer
+
+func _ready() -> void:
+	var root := Control.new()
+	screen_root = root
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _theme()
+	add_child(root)
+	top_margin = MarginContainer.new()
+	top_margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top_margin.add_theme_constant_override("margin_left", 18)
+	top_margin.add_theme_constant_override("margin_right", 18)
+	top_margin.add_theme_constant_override("margin_top", 14)
+	root.add_child(top_margin)
+	var top := VBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	top_margin.add_child(top)
+	var heading := HBoxContainer.new()
+	top.add_child(heading)
+	var title := _label("DRIVING / TRIALS", 22)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	heading.add_child(_button("Back to match", func(): exit_requested.emit()))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 16)
+	top.add_child(row)
+	course_picker = OptionButton.new()
+	course_picker.custom_minimum_size = Vector2(230, 44)
+	course_picker.item_selected.connect(func(index: int): course_selected.emit(index))
+	row.add_child(course_picker)
+	timer_label = _label("00:00.00", 30, Color("42e4ca"))
+	timer_label.custom_minimum_size.x = 160
+	row.add_child(timer_label)
+	detail_label = _label("", 17)
+	detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(detail_label)
+	best_label = _label("", 16, Color("9bb6c6"))
+	best_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(best_label)
+
+	footer = MarginContainer.new()
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	footer.add_theme_constant_override("margin_left", 18)
+	footer.add_theme_constant_override("margin_right", 18)
+	footer.add_theme_constant_override("margin_bottom", 14)
+	root.add_child(footer)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	footer.add_child(box)
+	status_label = _label("", 19)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.custom_minimum_size.y = 30
+	box.add_child(status_label)
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation", 8)
+	actions.add_theme_constant_override("v_separation", 6)
+	box.add_child(actions)
+	start_button = _button("Start run", func(): start_requested.emit())
+	actions.add_child(start_button)
+	pause_button = _button("Pause [P]", func(): pause_requested.emit())
+	actions.add_child(pause_button)
+	recover_button = _button("Recover +3s [R]", func(): recover_requested.emit())
+	actions.add_child(recover_button)
+	actions.add_child(_button("Restart [Enter]", func(): restart_requested.emit()))
+	actions.add_child(_button("Orbit <", func(): rotate_requested.emit(-1.0)))
+	actions.add_child(_button("Orbit >", func(): rotate_requested.emit(1.0)))
+	actions.add_child(_button("Zoom +", func(): zoom_requested.emit(-1.0)))
+	actions.add_child(_button("Zoom -", func(): zoom_requested.emit(1.0)))
+	var hint := _label("WASD / arrows: camera-relative drive  |  Space: precision brake  |  Right drag: orbit  |  Wheel: zoom", 14, Color("9bb6c6"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+	touch_row = HBoxContainer.new()
+	touch_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(touch_row)
+	touch_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	touch_row.offset_left = 18
+	touch_row.offset_right = -18
+	touch_row.offset_top = -300
+	touch_row.offset_bottom = -150
+	touch_pad = TouchPad.new()
+	touch_pad.moved.connect(func(value: Vector2): movement_changed.emit(value))
+	touch_row.add_child(touch_pad)
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	touch_row.add_child(spacer)
+	brake_button = HoldButton.new()
+	brake_button.text = "HOLD\nBRAKE"
+	brake_button.custom_minimum_size = Vector2(110, 110)
+	brake_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	brake_button.connect("held_changed", func(value: bool): brake_held = value)
+	touch_row.add_child(brake_button)
+	# Keep touch controls accessible on touch-capable desktop devices too.
+	touch_row.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+
+func set_courses(courses: Array[Dictionary]) -> void:
+	for course in courses:
+		course_picker.add_item(course.title)
+
+func refresh(state: RefCounted, best: float, message: String) -> void:
+	timer_label.text = State.format_time(state.total())
+	detail_label.text = "GATES %02d / %02d   +%.0fs" % [state.next_gate, state.gate_count, state.penalty]
+	best_label.text = "BEST  " + (State.format_time(best) if best > 0.0 else "--:--.--")
+	status_label.text = message
+	start_button.visible = state.phase == State.Phase.READY
+	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
+	pause_button.text = "Resume [P]" if state.phase == State.Phase.PAUSED else "Pause [P]"
+	recover_button.disabled = state.phase != State.Phase.RUNNING
+
+func play_area() -> Rect2:
+	var viewport_size := screen_root.size
+	var top := top_margin.get_global_rect().end.y + 16.0
+	var bottom := footer.get_global_rect().position.y - 16.0
+	var side := 180.0 if touch_row.visible else 32.0
+	return Rect2(Vector2(side, top), Vector2(maxf(160, viewport_size.x - 2.0 * side), maxf(120, bottom - top)))
+
+func clear_controls() -> void:
+	brake_held = false
+	if touch_pad != null:
+		touch_pad.clear()
+	if brake_button != null:
+		brake_button.call("clear")
+
+func _button(text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 44
+	button.focus_mode = Control.FOCUS_ALL
+	button.pressed.connect(callback)
+	return button
+
+func _label(text: String, font_size: int, color: Color = Color("dbeaf1")) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 16
+	for style_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("173143") if style_name != "pressed" else Color("285365")
+		style.border_color = Color("42e4ca") if style_name in ["hover", "focus"] else Color("38566a")
+		style.set_border_width_all(2 if style_name == "focus" else 1)
+		style.set_corner_radius_all(7)
+		style.content_margin_left = 12
+		style.content_margin_right = 12
+		style.content_margin_top = 8
+		style.content_margin_bottom = 8
+		theme.set_stylebox(style_name, "Button", style)
+		theme.set_stylebox(style_name, "OptionButton", style)
+	return theme

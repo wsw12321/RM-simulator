@@ -174,19 +174,15 @@ jobs:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          common=(--headless --path godot --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility)
-          if [[ -f godot/scripts/smoke.gd ]]; then
-            timeout 30s "$GODOT_BIN" "${common[@]}" --script scripts/smoke.gd
-          elif [[ -f godot/smoke.gd ]]; then
-            timeout 30s "$GODOT_BIN" "${common[@]}" --script smoke.gd
-          else
-            timeout 30s "$GODOT_BIN" "${common[@]}" --editor --quit
-          fi
-          timeout 30s "$GODOT_BIN" "${common[@]}" --script qa_smoke.gd
-          timeout 30s "$GODOT_BIN" "${common[@]}" --script rm_sim_bridge_probe.gd
-          timeout 30s "$GODOT_BIN" "${common[@]}" --script http_bridge_probe.gd
-          timeout 30s "$GODOT_BIN" "${common[@]}" --script tests/smoke.gd
-          timeout 30s "$GODOT_BIN" "${common[@]}" --script tests/qa_adapter.gd
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --import-only --timeout 90
+          python -m unittest discover -s tests -p test_godot_probe.py
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK --expect GODOT_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --scene res://scenes/main.tscn --frames 8
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://qa_smoke.gd --expect GODOT_QA_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://rm_sim_bridge_probe.gd --expect RM_SIM_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://http_bridge_probe.gd --expect RM_SIM_HTTP_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/smoke.gd --expect GODOT_RM_SIM_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/qa_adapter.gd --expect GODOT_ADAPTER_QA_OK
 
       - name: Export and validate Godot packages
         shell: bash
