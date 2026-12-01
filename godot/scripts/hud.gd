@@ -5,6 +5,8 @@ const Mark = preload("res://visual/pitwall_mark.gd")
 const ArenaPicker := preload("res://visual/arena_picker.gd")
 const ControlDesk := preload("res://settings/control_desk.gd")
 const MatchResultPanel := preload("res://results/match_result_panel.gd")
+const Feedback := preload("res://visual/match_feedback.gd")
+const LiveCue := preload("res://visual/live_match_cue.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -22,6 +24,10 @@ var control_desk_open := false
 var result_panel: MatchResultPanel
 var review_result: Button
 var results_open := false
+var match_feedback := Feedback.new()
+var zone_labels: Array[Label] = []
+var cue_anchor: CenterContainer
+var live_cue: LiveCue
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -74,6 +80,7 @@ func _ready() -> void:
 	theme.default_font = Language.font()
 	root.theme = theme
 	_build_scoreboard()
+	_build_feedback()
 	_build_tape()
 	_build_menu()
 	get_viewport().size_changed.connect(_layout)
@@ -170,12 +177,59 @@ func _team(parent: Control, team: int, color: Color) -> void:
 	role.name = "TeamRole"
 	column.add_child(role)
 	_translated.append([role, "YOU" if team == 0 else "CPU", "玩家" if team == 0 else "电脑"])
+	var state := UI.label("", 12, UI.MINT, true)
+	state.name = "ZoneState"
+	state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	state.hide()
+	column.add_child(state)
+	zone_labels.append(state)
 
 func _spacer(parent: Control) -> void:
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(spacer)
+
+func _build_feedback() -> void:
+	cue_anchor = CenterContainer.new()
+	cue_anchor.name = "LiveCueAnchor"
+	cue_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cue_anchor)
+	cue_anchor.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	live_cue = LiveCue.new()
+	cue_anchor.add_child(live_cue)
+	frame.resized.connect(_place_feedback)
+	_place_feedback()
+
+func _place_feedback() -> void:
+	var top := frame.position.y + frame.size.y + 6.0
+	cue_anchor.offset_top = top
+	cue_anchor.offset_bottom = top + 30.0
+
+func _refresh_feedback() -> void:
+	match_feedback.update(game)
+	for i in zone_labels.size():
+		var state: StringName = match_feedback.zone_status[i]
+		var label := zone_labels[i]
+		var text := ""
+		match state:
+			&"scoring": text = "●  " + tr("Scoring")
+			&"outside": text = "○  " + tr("Outside")
+			&"disabled": text = "×  " + tr("Inactive")
+		if label.text != text:
+			label.text = text
+		label.visible = not text.is_empty()
+		label.modulate = Color.WHITE if state == &"scoring" else UI.SOFT
+	var copy := ""
+	match match_feedback.notice_kind:
+		&"start":
+			copy = tr("Match live")
+		&"wind_up":
+			copy = tr("Blue winding up")
+		&"hp":
+			var unit_tag := "RED-01" if match_feedback.notice_team == 0 else "BLUE-01"
+			copy = tr("%s  /  %d HP remaining") % [unit_tag, match_feedback.notice_hp]
+	live_cue.present(match_feedback.notice_kind, copy)
 
 func _build_tape() -> void:
 	tape = UI.panel("FieldFeed", 15, 9)
@@ -595,7 +649,7 @@ func refresh() -> void:
 	var picker_now := _ready_to_start() and not ended and not restarting and has_picker
 	if shade.visible and arena_picker.visible != picker_now:
 		_update_menu()
-	phase_label.text = _t("FINAL", "结束") if ended else (_t("LIVE", "进行中") if game.get("running") else _t("HOLD", "暂停"))
+	phase_label.text = _t("FINAL", "结束") if ended else (_t("LIVE", "进行中") if game.get("running") else _t("PAUSED", "暂停"))
 	if _ready_to_start():
 		phase_label.text = _t("READY", "待开始")
 	phase_label.modulate = Color.WHITE if game.get("running") else UI.GOLD
@@ -617,6 +671,7 @@ func refresh() -> void:
 			conditions[i].modulate = UI.GOLD if winding else Color.WHITE
 			if winding:
 				conditions[i].text = _t("◆ WIND-UP", "◆ 准备出手")
+	_refresh_feedback()
 	var items: Array = game.get("events")
 	if not items.is_empty():
 		last_event = str(items[0])
