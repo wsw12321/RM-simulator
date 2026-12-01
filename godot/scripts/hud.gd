@@ -663,8 +663,12 @@ func _update_menu() -> void:
 	control_desk_button.visible = not restarting
 	review_result.visible = ended and not restarting and not _result_snapshot().is_empty()
 	guide.visible = not restarting
-	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
-		guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
+	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1":
+		var touch := game.get_node_or_null("TouchControls") as CanvasLayer if is_instance_valid(game) else null
+		if is_instance_valid(touch) and touch.is_left_handed():
+			guide.text = _t("Right pad to drive; left pad to aim and fire. Drag to orbit; pinch to zoom.", "右侧摇杆移动，左侧瞄准发射。拖动旋转视角，双指缩放。")
+		else:
+			guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
 	else:
 		guide.text = _t("WASD / arrows   Move     ·     Left click   Fire\nRight drag   Orbit     ·     Wheel   Zoom", "WASD / 方向键  移动      左键  发射\n按住右键拖动  旋转视角      滚轮  缩放")
 
