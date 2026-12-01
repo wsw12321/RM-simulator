@@ -2,6 +2,7 @@ extends Node3D
 const RobotActorScene := preload("res://scripts/robot_actor.gd")
 const ProjectileScene := preload("res://scripts/projectile.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
+const ArenaNavigation := preload("res://scripts/arena_navigation.gd")
 const MATCH_DURATION := 420.0
 
 @onready var arena: Node3D = $Arena
@@ -24,9 +25,14 @@ var _virtual_move := Vector2.ZERO
 var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
 var _has_virtual_aim := false
+var navigation: Node3D
 
 func _ready() -> void:
     rng.seed = 2027
+    navigation = ArenaNavigation.new()
+    navigation.name = "ArenaNavigation"
+    add_child(navigation)
+    navigation.build(arena)
     _spawn_match()
     camera_rig.call("focus", Vector3.ZERO)
     hud.call("bind_game", self)
@@ -108,9 +114,7 @@ func _update_commands() -> void:
     var red_position: Vector3 = red.get("global_position")
     var blue_position: Vector3 = blue.get("global_position")
     var to_red: Vector3 = red_position - blue_position
-    var ai_move := Vector2(to_red.x, to_red.z).normalized()
-    if to_red.length() < 4.0:
-        ai_move = Vector2.ZERO
+    var ai_move: Vector2 = navigation.movement_toward(blue, red_position)
     blue.call("set_command", ai_move, red_position, to_red.length() < 10.0)
 
 func _aim_point() -> Vector3:
