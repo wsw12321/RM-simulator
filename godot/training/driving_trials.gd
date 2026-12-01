@@ -1,5 +1,7 @@
 extends Node3D
 ## Self-contained, non-combat practice scene. No dependency on legacy event replay.
+signal finish_report_changed
+
 const Language := preload("res://ui/interface_language.gd")
 const State := preload("res://training/trial_state.gd")
 const Courses := preload("res://training/trial_courses.gd")
@@ -9,6 +11,7 @@ const Hud := preload("res://training/trial_hud.gd")
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const GhostVisual := preload("res://training/trial_ghost_visual.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
+const TrialReport := preload("res://training/trial_report.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -31,7 +34,11 @@ var resume_point := Vector3.ZERO
 var transient_message := ""
 var transient_args: Array = []
 var message_remaining := 0.0
-var finish_result: Dictionary = {}
+var _finish_report: Dictionary = TrialReport.empty()
+var finish_report: Dictionary:
+	get:
+		return _finish_report
+var _run_best_before := 0.0
 var orbiting := false
 var previous_content_scale_size := Vector2i.ZERO
 var previous_touch_mouse_emulation := false
@@ -78,6 +85,7 @@ func _ready() -> void:
 	hud.movement_changed.connect(func(value: Vector2): touch_movement = value)
 	state.finished.connect(_finished)
 	state.changed.connect(_on_display_changed)
+	finish_report_changed.connect(_sync_debrief)
 	select_course(0)
 
 func select_course(index: int) -> void:
@@ -96,6 +104,9 @@ func _toggle_tutorial() -> void:
 		_load_course()
 
 func _load_course() -> void:
+	var had_report := not _finish_report.is_empty()
+	_finish_report = TrialReport.empty()
+	_run_best_before = 0.0
 	hud.set_tutorial_mode(tutorial)
 	if world != null:
 		remove_child(world)
@@ -107,8 +118,8 @@ func _load_course() -> void:
 	world.name = "TrainingCourse"
 	add_child(world)
 	_build_course()
-	ghost_track = PackedFloat32Array() if tutorial else records.best_ghost(course.id)
-	comparison_splits = PackedFloat64Array() if tutorial else records.best_splits(course.id)
+	ghost_track = PackedFloat32Array()
+	comparison_splits = PackedFloat64Array()
 	capture = GhostPath.new()
 	last_split_delta = 0.0
 	has_split = false
@@ -119,10 +130,11 @@ func _load_course() -> void:
 	hud.clear_controls()
 	test_movement = Vector3.ZERO
 	transient_message = ""
-	finish_result = {}
 	message_remaining = 0.0
 	ghost_save_note = ""
 	_refresh_gate_visuals()
+	if had_report:
+		finish_report_changed.emit()
 
 func _build_course() -> void:
 	_add_solid(Vector3(0, -0.2, 0), Vector3(24, 0.4, 16), Color("152c3b"), "Floor")
@@ -304,6 +316,11 @@ func start_run() -> void:
 	if state.phase != State.Phase.READY:
 		return
 	hud.clear_controls()
+	if not tutorial:
+		# Capture the comparison before starting; a new PB cannot replace its own baseline.
+		_run_best_before = records.best(course.id)
+		comparison_splits = records.best_splits(course.id).duplicate()
+		ghost_track = records.best_ghost(course.id).duplicate()
 	state.start()
 	if tutorial:
 		state.tick(State.COUNTDOWN_SECONDS)
@@ -349,19 +366,25 @@ func _finished() -> void:
 		return
 	capture.capture(state.elapsed, driver.global_position, driver.visual_yaw(), true)
 	var result: Dictionary = records.consider(course.id, state.total(), state.splits, capture.samples)
-	finish_result = {
-		"medal": "GOLD" if state.total() <= course.gold else ("SILVER" if state.total() <= course.silver else "COMPLETE"),
-		"improved": result.improved, "saved": result.saved,
-		"ghost_ready": result.saved and not records.best_ghost(course.id).is_empty(),
-	}
+	_finish_report = TrialReport.build(course, state, _run_best_before, comparison_splits, result, not records.best_ghost(course.id).is_empty())
+	finish_report_changed.emit()
+
+func _sync_debrief() -> void:
+	if not _finish_report.is_empty():
+		orbiting = false
+		_cancel_emulated_touch()
+	hud.set_debrief(_finish_report, course.get("title", ""))
 
 func _finish_text() -> String:
-	if finish_result.is_empty():
+	var report := _finish_report
+	if report.is_empty():
 		return ""
-	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(finish_result.medal), State.format_time(state.total()), state.contacts, state.recoveries]
-	if finish_result.improved:
-		text += "  |  " + (tr("New best") if finish_result.saved else tr("Best time could not be saved"))
-		if finish_result.ghost_ready:
+	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(report.medal), State.format_time(float(report.total_ms) / 1000.0), report.contacts, report.recoveries]
+	if report.save_status == "FAILED":
+		text += "  |  " + tr("Best time could not be saved")
+	elif report.save_status == "SAVED":
+		text += "  |  " + tr("New best")
+		if report.ghost_ready:
 			text += "  |  " + tr("Ghost ready")
 	return text
 
@@ -387,6 +410,11 @@ func _show_message(text: String, args: Array = []) -> void:
 	message_remaining = 2.5
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.debrief_open():
+		get_viewport().set_input_as_handled()
+		if event is InputEventKey and event.physical_keycode == KEY_ESCAPE and event.pressed and not event.echo:
+			hud.dismiss_debrief()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_P: toggle_pause()

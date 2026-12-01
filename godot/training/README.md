@@ -28,6 +28,12 @@ godot --path godot res://scenes/driving_trials.tscn
 - 暂停和窗口失去焦点会停止计时、清空控制输入。结束后成绩冻结。
 - 最佳成绩按带版本号的赛道 ID 存储在本机 `user://driving_trial_records.cfg`。不会上传。用临时文件再替换，保存失败会明确提示，旧记录不被较慢成绩覆盖。
 
+## 赛后复盘
+
+完整跑完计时试炼后，复盘会自动打开。它把驾驶用时、碰撞与复位罚时分开列出，并用最终成绩说明获得金牌、银牌或仅完赛的依据。检查点用时从起点累计，包含当时已产生的罚时。对比基准是出发前的个人纪录，不是刚跑完、可能已写入的本轮成绩。首次完赛或只有总成绩的旧纪录不会显示不存在的历史分段。
+
+关闭复盘会留在已完赛的赛道，可以点击 **查看复盘 / Review run** 再打开。**再跑一轮 / Run again** 才会重置当前赛道并开始新的三秒倒数。横屏较窄时上下滑动看分段；键盘可用 Page Up / Page Down 或 Home / End，Esc 先关闭复盘而不离开赛道。复盘只读，驾驶入门完成后不会打开。
+
 ## 个人最佳对比
 
 - 有新的最佳成绩后，下次驾驶每通过一关，顶部显示相对该成绩的领先或落后秒数。分段时间包含当时的罚时。
@@ -85,6 +91,15 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/tutorial_smoke.gd
 ```
 
-预期 `DRIVING_TUTORIAL_OK checks=24 failures=0`，覆盖按键实际移动、旋转、双指驾驶与制动、顺序检查点、中英文界面切换，以及完成练习后最快成绩文件字节不变。设 `RM_TUTORIAL_CAPTURE_DIR` 后用带显示的 Godot 启动，可在测试中额外输出桌面与触控界面的截图。
+预期 `DRIVING_TUTORIAL_OK checks=25 failures=0`，覆盖按键实际移动、旋转、双指驾驶与制动、顺序检查点、中英文界面切换，以及完成练习后最快成绩文件字节不变。设 `RM_TUTORIAL_CAPTURE_DIR` 后用带显示的 Godot 启动，可在测试中额外输出桌面与触控界面的截图。
+
+复盘的数据和交互有不同的原生入口探针：
+
+```sh
+godot --headless --path godot --fixed-fps 60 --script res://tests/training/debrief_smoke.gd
+godot --headless --path godot --fixed-fps 60 --script res://tests/training/debrief_ui.gd
+```
+
+检查三条赛道的真实用时与罚时、开跑时的对比基准和旧分段回退，另走通首跑、带罚时次跑、中文切换、640 × 360 上滑和回到赛场。带显示运行 UI 探针并设定 `RM_REVIEW_CAPTURES` 可输出实际渲染画面。
 
 尚未在 Android 真机/模拟器和 Windows 原生二进制上验收；此处的合成触屏事件测试不能替代设备验收。金银目标是当前关卡设计值，不是通过大量玩家测试校准的评级。

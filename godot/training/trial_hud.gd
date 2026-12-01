@@ -5,6 +5,7 @@ const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
+const Debrief := preload("res://training/trial_debrief.gd")
 
 const CoursePicker := preload("res://training/trial_course_picker.gd")
 signal interface_changed
@@ -37,6 +38,9 @@ var brake_button: Button
 var top_margin: MarginContainer
 var footer: MarginContainer
 var screen_root: Control
+var debrief: Debrief
+var review_button: Button
+var _touch_before_debrief := false
 var touch_row: HBoxContainer
 var comparison_cache := []
 var courses_cache: Array[Dictionary] = []
@@ -118,6 +122,10 @@ func _ready() -> void:
 	box.add_child(actions)
 	start_button = _button("Start run", func(): start_requested.emit())
 	actions.add_child(start_button)
+	review_button = _button("Review run", _open_debrief)
+	review_button.name = "ReviewRun"
+	review_button.hide()
+	actions.add_child(review_button)
 	pause_button = _button("Pause [P]", func(): pause_requested.emit())
 	actions.add_child(pause_button)
 	recover_button = _button("Recover +3s [R]", func(): recover_requested.emit())
@@ -164,6 +172,13 @@ func _ready() -> void:
 	footer.resized.connect(_layout_touch_row)
 	touch_row.visibility_changed.connect(_layout_touch_row)
 	_layout_touch_row.call_deferred()
+	debrief = Debrief.new()
+	root.add_child(debrief)
+	debrief.dismissed.connect(dismiss_debrief)
+	debrief.retried.connect(func():
+		dismiss_debrief(false)
+		restart_requested.emit()
+	)
 	_apply_language()
 
 func set_courses(courses: Array[Dictionary]) -> void:
@@ -194,6 +209,47 @@ func _apply_language() -> void:
 		course_picker.select(selected)
 	hint.text = tr("Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom.") if touch_row.visible else tr("WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom.")
 	comparison_cache.clear()
+	debrief._apply_copy()
+
+func set_debrief(report: Dictionary, course_title: String) -> void:
+	if report.is_empty():
+		dismiss_debrief(false)
+		review_button.hide()
+		debrief.set_result(report, "")
+		return
+	review_button.show()
+	_hide_course_controls()
+	debrief.set_result(report, course_title)
+
+func debrief_open() -> bool:
+	return debrief != null and debrief.visible
+
+func _open_debrief() -> void:
+	if not debrief.report.is_empty():
+		_hide_course_controls()
+		debrief.open()
+
+func _hide_course_controls() -> void:
+	if not debrief_open():
+		_touch_before_debrief = touch_row.visible
+	clear_controls()
+	top_margin.hide()
+	footer.hide()
+	touch_row.hide()
+
+func dismiss_debrief(restore_focus: bool = true) -> void:
+	if not debrief_open():
+		return
+	debrief.hide()
+	top_margin.show()
+	footer.show()
+	touch_row.visible = _touch_before_debrief
+	if restore_focus:
+		_focus_review.call_deferred()
+
+func _focus_review() -> void:
+	if review_button.is_visible_in_tree() and not debrief_open():
+		review_button.grab_focus()
 
 func set_tutorial_mode(value: bool) -> void:
 	lesson_mode = value
@@ -249,7 +305,8 @@ func play_area() -> Rect2:
 	var viewport_size := screen_root.size
 	var top := top_margin.get_global_rect().end.y + 16.0
 	var bottom := footer.get_global_rect().position.y - 16.0
-	var side := touch_pad.custom_minimum_size.x + 30.0 if touch_row.visible else 32.0
+	var touch_active := touch_row.visible or (debrief_open() and _touch_before_debrief)
+	var side := touch_pad.custom_minimum_size.x + 30.0 if touch_active else 32.0
 	return Rect2(Vector2(side, top), Vector2(maxf(160, viewport_size.x - 2.0 * side), maxf(120, bottom - top)))
 
 func _layout_touch_row() -> void:
