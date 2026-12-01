@@ -3,7 +3,7 @@ name: Godot desktop and Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'work/windows-startup-qa-1201']
     tags: ['v*']
     paths:
       - 'godot/**'
@@ -13,6 +13,8 @@ on:
       - 'tools/check_android_launcher.py'
       - 'tests/test_android_launcher.py'
       - 'tools/check_android_artifact.py'
+      - 'tools/check_windows_game_export.py'
+      - 'tests/test_windows_game_export.py'
       - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
   pull_request:
@@ -24,9 +26,20 @@ on:
       - 'tools/check_android_launcher.py'
       - 'tests/test_android_launcher.py'
       - 'tools/check_android_artifact.py'
+      - 'tools/check_windows_game_export.py'
+      - 'tests/test_windows_game_export.py'
       - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
+    inputs:
+      verify_windows:
+        description: Run the downloaded Windows x64 export on a native hosted Windows runner
+        type: boolean
+        default: false
+      verify_windows_window:
+        description: Also require a GL Compatibility window on that runner (requires verify_windows)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -281,6 +294,54 @@ jobs:
           path: dist/godot/*
           if-no-files-found: error
 
+
+  windows_acceptance:
+    name: Launch the exact Windows x64 artifact
+    # The isolated QA branch can trigger its first true Windows run without
+    # workflow_dispatch privileges or writing main. Normal PRs and tags skip it.
+    if: >
+      (github.event_name == 'push' && github.ref == 'refs/heads/work/windows-startup-qa-1201') ||
+      (github.event_name == 'workflow_dispatch' && inputs.verify_windows)
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Check out acceptance script for this run
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test the acceptance guard
+        run: python -m unittest discover -s tests -p test_windows_game_export.py
+      - name: Download this run's Godot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rmuc-tactics-lab-godot
+          path: ${{ runner.temp }}/rm-godot-artifacts
+      - name: Start the extracted game without a Godot install
+        shell: pwsh
+        env:
+          VERIFY_RENDERED_WINDOW: ${{ inputs.verify_windows_window && '1' || '0' }}
+        run: |
+          Write-Host "Checking this workflow run's checkout and artifact for $env:GITHUB_SHA"
+          $artifact = Join-Path $env:RUNNER_TEMP 'rm-godot-artifacts'
+          $archive = Join-Path $artifact 'rmuc-tactics-lab-godot-windows-x86_64.zip'
+          $checksums = Join-Path $artifact 'SHA256SUMS.txt'
+          $logs = Join-Path $env:RUNNER_TEMP 'rm-windows-acceptance-logs'
+          $verify = @('tools/check_windows_game_export.py', $archive, $checksums, '--logs', $logs)
+          if ($env:VERIFY_RENDERED_WINDOW -eq '1') { $verify += '--rendered' }
+          python @verify
+      - name: Preserve standalone startup logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-windows-acceptance-logs
+          path: ${{ runner.temp }}/rm-windows-acceptance-logs
+          if-no-files-found: ignore
 
   publish:
     name: Publish Godot release assets
