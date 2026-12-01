@@ -7,6 +7,7 @@ const ControlDesk := preload("res://settings/control_desk.gd")
 const MatchResultPanel := preload("res://results/match_result_panel.gd")
 const Feedback := preload("res://visual/match_feedback.gd")
 const LiveCue := preload("res://visual/live_match_cue.gd")
+const FieldGuide := preload("res://visual/field_guide.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -28,6 +29,7 @@ var match_feedback := Feedback.new()
 var zone_labels: Array[Label] = []
 var cue_anchor: CenterContainer
 var live_cue: LiveCue
+var field_guide: FieldGuide
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -81,6 +83,9 @@ func _ready() -> void:
 	root.theme = theme
 	_build_scoreboard()
 	_build_feedback()
+	field_guide = FieldGuide.new()
+	root.add_child(field_guide)
+	score_card.item_rect_changed.connect(func(): _place_field_guide.call_deferred())
 	_build_tape()
 	_build_menu()
 	get_viewport().size_changed.connect(_layout)
@@ -89,6 +94,7 @@ func _ready() -> void:
 
 func bind_game(owner_node: Node3D) -> void:
 	game = owner_node
+	field_guide.bind(game)
 	control_desk.bind(game)
 	if game.has_signal("match_result_changed"):
 		game.match_result_changed.connect(_match_result_changed)
@@ -384,11 +390,34 @@ func _layout() -> void:
 	# A real scroll viewport keeps the last actions reachable in short aspect ratios.
 	scroll.custom_minimum_size.y = minf(432.0 if ResourceLoader.exists(TRIALS) else 378.0, maxf(130, s.y - 78))
 	_update_menu()
+	_place_field_guide.call_deferred()
+
+func _place_field_guide() -> void:
+	if not is_instance_valid(field_guide):
+		return
+	var gutter := float(frame.get_theme_constant("margin_left"))
+	var inverse := root.get_global_transform_with_canvas().affine_inverse()
+	var score_left := (inverse * score_card.get_global_transform_with_canvas().origin).x
+	var y := gutter
+	var room := score_left - gutter - 7.0
+	if brand.visible:
+		var logo := brand.get_global_transform_with_canvas() * Vector2(0.0, brand.size.y)
+		y = (inverse * logo).y + 9.0
+	var safe_bottom := root.size.y - gutter
+	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1":
+		var view_size := get_viewport().get_visible_rect().size
+		var extent := clampf(minf(view_size.x * 0.22, view_size.y * 0.33), 150.0, 220.0)
+		safe_bottom = (inverse * Vector2(0.0, view_size.y - extent - 29.0)).y
+	field_guide.fit(Vector2(gutter, y), room, safe_bottom)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
-		toggle_menu()
-		get_viewport().set_input_as_handled()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			toggle_menu()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode == KEY_M and field_guide.is_visible_in_tree():
+			field_guide.toggle()
+			get_viewport().set_input_as_handled()
 
 func toggle_menu() -> void:
 	if not is_instance_valid(game):
@@ -580,6 +609,7 @@ func _apply_language() -> void:
 	arena_picker.refresh_language()
 	control_desk.refresh_language()
 	result_panel.refresh_language()
+	field_guide.refresh_language(english)
 	_update_menu()
 
 func _ready_to_start() -> bool:
@@ -696,6 +726,7 @@ func refresh() -> void:
 		_end_shown = false
 		if not game.get("running") and not shade.visible:
 			_open_menu()
+	field_guide.set_live(not ended and game.get("running") and not shade.visible)
 
 func _readable_event(raw: String) -> String:
 	if _ready_to_start() or raw.begins_with("Training match ready"):

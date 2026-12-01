@@ -49,6 +49,12 @@ XDG_DATA_HOME="$(mktemp -d)" RM_BACKDROP_CAPTURES=/tmp/rm-backdrop-captures \
   --resolution 640x360 --script res://tests/arena_backdrop_render.gd
 ```
 
+## Field guide
+
+Tap **Map / 小地图** or press **M** during a live match to open a small, fixed-orientation court plan. The arrow shows where the current camera is looking; the red square represents the player, the blue diamond the CPU. The guide shows the existing cover and scoring zones. It only marks live units whose chassis is inside the current camera view and has a clear sampled line of sight; a unit behind cover or outside the view is omitted rather than shown at its previous location.
+
+The guide starts collapsed. It collapses on pause, finish, reset or a new arena, and stops collecting live samples when not open. In wide windows it sits below the game mark; in compact touch layouts it stays in the left safe area, clear of the scoreboard and sticks. If a window is too small for a separate touch area it stays hidden. The plan itself accepts no input, so the normal camera gesture still works through it. There is no separate moving background or reveal animation, and no extra viewport, network access or gameplay prediction.
+
 ## Reading the live field
 
 During play the team cards distinguish **Scoring** from **Outside** using a filled or hollow dot and text. The active home-zone brackets use the same Area3D check as actual scoring and turn off when the match is paused. On the first active second, the small live cue says **Match live**; Start is immediate, not a new countdown. When the blue unit actually winds up or a unit loses health, the cue uses a separate symbol and a concrete text label. Blue wind-up takes priority over recent HP feedback.
