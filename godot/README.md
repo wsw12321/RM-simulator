@@ -26,6 +26,12 @@ Open **Menu → Driving trials** (菜单 → 驾驶试炼) for timed no-combat c
 
 In the briefing or after a finished match, open the [livery garage](../docs/GODOT_LIVERY_GARAGE.md) to rotate the actual RED-01 model, preview three distinct paints and apply a local cosmetic override. Changing the preview or leaving does not overwrite an applied finish.
 
+## Arena selection
+
+The driver briefing opens on **01 Pitwall Court**, the original continuous central lane. Choose **02 Tide Lock / 潮汐闸** before Start to load a fictional dock with staggered floodgates and two marked bypass lanes. The diagram shows the same obstacle footprints, dimensions and home-zone positions as the visible 3D arena. The R and B symbols identify the two objectives without relying on color.
+
+Picking a field does not start the clock or change Practice / Standard. The choice is locked during a live or paused round. Restart keeps the chosen field for the next round; returning from another scene or relaunching starts on Pitwall Court. Use the mouse, a focused button with Enter or a touch tap; narrow landscape layouts can scroll the briefing to the two buttons.
+
 ## What owns gameplay?
 
 * CharacterBody3D owns unit movement, StaticBody3D owns the floor and obstacles, and Area3D handles projectiles and objective overlap.
@@ -42,6 +48,8 @@ python tools/check_godot_probe.py --godot godot --script res://tests/pitwall_qa.
 python tools/check_godot_probe.py --godot godot --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/camera_gestures.gd --expect GODOT_CAMERA_GESTURES_OK --fixed-fps 60
+python tools/check_godot_probe.py --godot godot --script res://tests/arena_layouts.gd --expect GODOT_ARENA_LAYOUTS_OK --fixed-fps 60
+python tools/check_godot_probe.py --godot godot --script res://tests/arena_picker.gd --expect GODOT_ARENA_PICKER_OK --fixed-fps 60
 ```
 
 Headless probes cover logical layout, menu clicks, keyboard and touch routing, scoring, mode transitions and stale actors after reset. They do not prove GPU rendering or physical phone ergonomics. For screenshots on a real display, run the pitwall probe without `--headless` and set `RM_HUD_CAPTURE_DIR` to a writable directory. Use a fresh test user-data directory for diagnostic runs; the pitwall probe uses a private temporary language preference and removes it on completion.

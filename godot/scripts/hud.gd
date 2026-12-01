@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Pitwall: a live scoreboard, a non-blocking field and a keyboard/touch pit menu.
 const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
+const ArenaPicker := preload("res://visual/arena_picker.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -11,6 +12,8 @@ var game: Node3D
 var root: Control
 var frame: MarginContainer
 var brand: PanelContainer
+var field_index: Label
+var arena_picker: ArenaPicker
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -71,6 +74,10 @@ func _ready() -> void:
 
 func bind_game(owner_node: Node3D) -> void:
 	game = owner_node
+	if game.has_method("arena_choices"):
+		arena_picker.set_choices(game.arena_choices())
+		game.arena.layout_changed.connect(_update_arena_previews)
+		_update_arena_previews()
 	refresh()
 
 func _build_scoreboard() -> void:
@@ -91,7 +98,8 @@ func _build_scoreboard() -> void:
 	var lines := UI.vbox(0)
 	identity.add_child(lines)
 	lines.add_child(UI.label("PITWALL", 22, UI.WHITE, true))
-	lines.add_child(UI.label("RM  /  FIELD 01", 13, UI.DIM))
+	field_index = UI.label("RM  /  FIELD 01", 13, UI.DIM)
+	lines.add_child(field_index)
 	_spacer(row)
 	score_card = UI.panel("LiveScore", 15, 8)
 	row.add_child(score_card)
@@ -209,6 +217,9 @@ func _build_menu() -> void:
 	resume = UI.button("", _primary, true)
 	resume.name = "Continue"
 	box.add_child(resume)
+	arena_picker = ArenaPicker.new()
+	box.add_child(arena_picker)
+	arena_picker.requested.connect(_select_arena)
 	restart = UI.button("", _request_restart)
 	restart.name = "Restart"
 	box.add_child(restart)
@@ -349,6 +360,17 @@ func _primary() -> void:
 	else:
 		_close_menu()
 
+func _select_arena(id: StringName) -> void:
+	if _ready_to_start() and not restarting and game.has_method("set_arena"):
+		game.set_arena(id)
+	_update_arena_previews()
+
+func _update_arena_previews() -> void:
+	if not is_instance_valid(game) or not game.has_method("arena_choices"):
+		return
+	arena_picker.select(game.arena_id)
+	field_index.text = "RM  /  FIELD 02" if game.arena_id == &"tide_lock" else "RM  /  FIELD 01"
+
 func _enter_garage() -> void:
 	if not (_ready_to_start() or _finished()):
 		return
@@ -376,6 +398,7 @@ func _apply_language() -> void:
 	for entry in _translated:
 		entry[0].text = _t(entry[1], entry[2])
 	language.text = "Language  /  简体中文" if english else "界面语言  /  English"
+	arena_picker.refresh_language()
 	_update_menu()
 
 func _ready_to_start() -> bool:
@@ -407,6 +430,7 @@ func _update_menu() -> void:
 	restart.text = _t("Keep this match", "保留本局") if restarting else _t("Restart match", "重新开始")
 	if ready_now:
 		resume.text = _t("Start match", "开始比赛")
+	arena_picker.visible = ready_now and not restarting and not arena_picker.choices.is_empty()
 	pace_group.visible = ready_now and game.has_method("set_practice_mode")
 	pace_description.visible = pace_group.visible
 	if pace_group.visible:
@@ -417,7 +441,7 @@ func _update_menu() -> void:
 		practice.set_pressed_no_signal(easy)
 		standard.set_pressed_no_signal(not easy)
 		pace_description.text = _t("Practice: 4 s to get moving. Lighter, slower hits.", "练习：开局有 4 秒准备时间，对手节奏较慢，每次命中扣除的耐久较少。") if easy else _t("Standard: 3 s to get moving. Stronger, faster hits.", "标准：开局有 3 秒准备时间，对手出手更快，每次命中扣除的耐久更多。")
-		var target_height := minf(510, maxf(130, root.size.y - 78))
+		var target_height := minf(615 if arena_picker.visible else 510, maxf(130, root.size.y - 78))
 		scroll.custom_minimum_size.y = target_height
 	else:
 		scroll.custom_minimum_size.y = minf(432, maxf(130, root.size.y - 78))
@@ -437,6 +461,12 @@ func refresh() -> void:
 	var seconds := maxi(0, ceili(420.0 - float(game.get("elapsed"))))
 	timer_label.text = "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]
 	var ended := _finished()
+	# A match can start/reset from a keyboard or another native control while
+	# the shade is already open. Synchronize the ready-only widget once.
+	var has_picker := not arena_picker.choices.is_empty()
+	var picker_now := _ready_to_start() and not ended and not restarting and has_picker
+	if shade.visible and arena_picker.visible != picker_now:
+		_update_menu()
 	phase_label.text = _t("FINAL", "结束") if ended else (_t("LIVE", "进行中") if game.get("running") else _t("HOLD", "暂停"))
 	if _ready_to_start():
 		phase_label.text = _t("READY", "待开始")
