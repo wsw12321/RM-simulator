@@ -24,6 +24,8 @@ The first screen is a driver briefing: the clock, rival and scores wait for **St
 
 Open **Menu → Driving trials** (菜单 → 驾驶试炼) for timed no-combat checkpoint courses, or use **Back to match** to return to the arena. [Driving trials](training/README.md) explains scoring and local records. The race desk can switch between English and Simplified Chinese; this setting is stored locally. Both modes share the same language. Change it at the briefing, paused race desk or trial header without resetting the selected track or timer. The in-world gate guidance, ghost/split readouts and best-time results use the selected language too. Restarting asks for confirmation and returns you to a stopped briefing. Returning from practice creates a fresh match, not a resumed score. The Android project targets landscape and scales the HUD independently of the 3D view.
 
+In the briefing or after a finished match, open the [livery garage](../docs/GODOT_LIVERY_GARAGE.md) to rotate the actual RED-01 model, preview three distinct paints and apply a local cosmetic override. Changing the preview or leaving does not overwrite an applied finish.
+
 ## What owns gameplay?
 
 * CharacterBody3D owns unit movement, StaticBody3D owns the floor and obstacles, and Area3D handles projectiles and objective overlap.

@@ -3,6 +3,7 @@ extends Node3D
 ## physics actor so respawns, interpolation and disabled animations stay in sync.
 const RobotSkin = preload("res://visual/rmuc_robot_visual.gd")
 const FieldPaint = preload("res://visual/field_paint.gd")
+const Livery = preload("res://garage/livery_profile.gd")
 
 func _ready() -> void:
 	var arena := get_node("../Arena")
@@ -24,8 +25,11 @@ func _attach_skin(actor: Node3D) -> void:
 	var skin := RobotSkin.new()
 	skin.name = "UnitSkin"
 	skin.callsign = str(actor.get("display_name"))
-	skin.team = "red" if int(actor.get("team")) == 0 else "blue"
-	skin.unit_role = "PILOT" if int(actor.get("team")) == 0 else "AUTO"
+	var is_red := int(actor.get("team")) == 0
+	skin.team = "red" if is_red else "blue"
+	if is_red and int(actor.get("robot_id")) == 0:
+		skin.livery_id = Livery.load_id()
+	skin.unit_role = "PILOT" if is_red else "AUTO"
 	skin.scale = Vector3.ONE * 0.81
 	# The original turret is still the simulation's source of facing.
 	skin.driven_by_actor = true

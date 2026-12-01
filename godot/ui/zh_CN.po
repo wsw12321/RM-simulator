@@ -178,6 +178,54 @@ msgstr "移动"
 msgid "AIM + FIRE"
 msgstr "瞄准发射"
 
+msgid "Driving basics"
+msgstr "驾驶入门"
+
+msgid "Timed trials"
+msgstr "计时试炼"
+
+msgid "Lesson complete"
+msgstr "练习完成"
+
+msgid "Step %d / %d"
+msgstr "第 %d / %d 步"
+
+msgid "Start lesson"
+msgstr "开始练习"
+
+msgid "Recover [R]"
+msgstr "复位 [R]"
+
+msgid "Practice at your own pace. This lesson does not save a time."
+msgstr "按自己的节奏练习，不记录成绩。"
+
+msgid "Lesson paused. Resume to keep practicing."
+msgstr "练习已暂停，继续后可操作。"
+
+msgid "Move away from the start with the left pad."
+msgstr "拖动左侧摇杆，驶离起点。"
+
+msgid "Move away from the start with WASD or the arrow keys."
+msgstr "按 WASD 或方向键驶离起点。"
+
+msgid "Movement complete. Tap an Orbit button to turn the view."
+msgstr "移动完成。点按环绕按钮转动视角。"
+
+msgid "Movement complete. Right-drag or use Orbit to turn the view."
+msgstr "移动完成。右键拖动或用环绕按钮转动视角。"
+
+msgid "View turned. Build speed, then hold the brake with your other finger."
+msgstr "视角已转动。先加速，再用另一根手指按住制动键。"
+
+msgid "View turned. Build speed, then hold Space to slow down."
+msgstr "视角已转动。先加速，再按住空格键减速。"
+
+msgid "Brake complete. Drive through glowing gate %02d of %02d."
+msgstr "减速完成。驶过发光检查点 %02d / %02d。"
+
+msgid "Lesson complete. Try a timed trial when you are ready."
+msgstr "入门练习完成。准备好后可进入计时试炼。"
+
 msgid "Previous course"
 msgstr "上一条"
 

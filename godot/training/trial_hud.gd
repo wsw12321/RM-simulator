@@ -4,6 +4,8 @@ const Mark := preload("res://visual/pitwall_mark.gd")
 const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
+const Lesson := preload("res://training/trial_lesson.gd")
+
 const CoursePicker := preload("res://training/trial_course_picker.gd")
 signal interface_changed
 signal start_requested
@@ -16,10 +18,13 @@ signal rotate_requested(step: float)
 signal zoom_requested(step: float)
 signal movement_changed(value: Vector2)
 signal ghost_toggled(enabled: bool)
+signal tutorial_requested
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
 var split_label: Label
+var tutorial_button: Button
+var lesson_mode := false
 var ghost_button: CheckButton
 var status_label: Label
 var start_button: Button
@@ -76,6 +81,9 @@ func _ready() -> void:
 	course_picker = CoursePicker.new()
 	course_picker.item_selected.connect(func(index: int): course_selected.emit(index))
 	row.add_child(course_picker)
+	tutorial_button = _button("", func(): tutorial_requested.emit())
+	tutorial_button.name = "DrivingBasics"
+	row.add_child(tutorial_button)
 	timer_label = _label("00:00.00", 30, Color("42e4ca"))
 	timer_label.custom_minimum_size.x = 160
 	row.add_child(timer_label)
@@ -172,7 +180,9 @@ func _toggle_language() -> void:
 	interface_changed.emit()
 
 func _apply_language() -> void:
-	title.text = tr("Driving trials")
+	title.text = tr("Driving basics") if lesson_mode else tr("Driving trials")
+	tutorial_button.text = tr("Timed trials") if lesson_mode else tr("Driving basics")
+
 	course_picker.set_actions(tr("Previous course"), tr("Next course"))
 	language_button.text = "简体中文" if Language.english else "English"
 	brake_button.text = tr("Hold to brake")
@@ -185,7 +195,28 @@ func _apply_language() -> void:
 	hint.text = tr("Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom.") if touch_row.visible else tr("WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom.")
 	comparison_cache.clear()
 
+func set_tutorial_mode(value: bool) -> void:
+	lesson_mode = value
+	course_picker.visible = not value
+	timer_label.visible = not value
+	best_label.visible = not value
+	split_label.visible = not value
+	ghost_button.visible = not value
+	_apply_language()
+
+func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
+	detail_label.text = tr("Lesson complete") if step == Lesson.Step.DONE else tr("Step %d / %d") % [step + 1, Lesson.COUNT]
+	status_label.text = message
+	start_button.visible = state.phase == State.Phase.READY
+	start_button.text = tr("Start lesson")
+	pause_button.visible = state.phase in [State.Phase.RUNNING, State.Phase.PAUSED]
+	pause_button.text = tr("Resume [P]") if state.phase == State.Phase.PAUSED else tr("Pause [P]")
+	recover_button.text = tr("Recover [R]")
+	recover_button.disabled = state.phase != State.Phase.RUNNING
+
 func refresh(state: RefCounted, best: float, message: String) -> void:
+	start_button.text = tr("Start run")
+	recover_button.text = tr("Recover +3s [R]")
 	timer_label.text = State.format_time(state.total())
 	detail_label.text = tr("GATES %02d / %02d   +%.0fs") % [state.next_gate, state.gate_count, state.penalty]
 	best_label.text = tr("BEST  %s") % (State.format_time(best) if best > 0.0 else "--:--.--")

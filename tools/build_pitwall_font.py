@@ -6,7 +6,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ["godot/scripts/hud.gd", "godot/ui/zh_CN.po", "godot/training/trial_hud.gd"]
+FILES = ["godot/scripts/hud.gd", "godot/ui/zh_CN.po", "godot/training/trial_hud.gd", "godot/garage/livery_garage.gd"]
 OUTPUT = ROOT / "godot/visual/type/pitwall-han.otf"
 
 def main():
