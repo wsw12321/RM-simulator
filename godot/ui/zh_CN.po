@@ -1,0 +1,185 @@
+# Simplified Chinese interface catalogue for the native Godot training mode.
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Driving trials"
+msgstr "驾驶试炼"
+
+msgid "Back to match"
+msgstr "返回赛场"
+
+msgid "Start run"
+msgstr "开始试跑"
+
+msgid "Pause [P]"
+msgstr "暂停 [P]"
+
+msgid "Resume [P]"
+msgstr "继续 [P]"
+
+msgid "Recover +3s [R]"
+msgstr "返回检查点 +3秒 [R]"
+
+msgid "Restart [Enter]"
+msgstr "重新试跑 [Enter]"
+
+msgid "Orbit <"
+msgstr "向左旋转"
+
+msgid "Orbit >"
+msgstr "向右旋转"
+
+msgid "Zoom +"
+msgstr "拉近"
+
+msgid "Zoom -"
+msgstr "拉远"
+
+msgid "Ghost"
+msgstr "最佳影迹"
+
+msgid "Ghost (none)"
+msgstr "影迹未解锁"
+
+msgid "Hold to brake"
+msgstr "按住制动"
+
+msgid "Course"
+msgstr "赛道"
+
+msgid "Driver school"
+msgstr "驾驶训练营"
+
+msgid "Start in the arena or choose a practice course."
+msgstr "进入赛场，或先选一条赛道练习。"
+
+msgid "WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom."
+msgstr "WASD 或方向键驾驶，按住空格制动。按住右键拖动可转动视角，滚轮缩放。"
+
+msgid "Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom."
+msgstr "左侧摇杆驾驶，转急弯时按住制动。用视角按钮旋转或缩放。"
+
+msgid "Show the marker of your personal best on this course."
+msgstr "显示该赛道个人最佳纪录的行驶影迹。"
+
+msgid "Finish a new personal best without penalties to unlock its ghost."
+msgstr "零罚时完成一次个人最佳成绩，即可解锁该赛道的影迹。"
+
+msgid "GATES %02d / %02d   +%.0fs"
+msgstr "检查点 %02d / %02d   罚时 %.0f秒"
+
+msgid "BEST  %s"
+msgstr "最佳  %s"
+
+msgid "SPLIT  —"
+msgstr "分段  —"
+
+msgid "SPLIT  TIED"
+msgstr "分段  持平"
+
+msgid "%.2fs ahead"
+msgstr "领先 %.2f秒"
+
+msgid "%.2fs behind"
+msgstr "落后 %.2f秒"
+
+msgid "01 / FLOW"
+msgstr "01 / 流线"
+
+msgid "02 / SWITCHBACK"
+msgstr "02 / 连续折返"
+
+msgid "03 / PRECISION"
+msgstr "03 / 精准穿行"
+
+msgid "Find the rhythm. Brake before the turn."
+msgstr "找到节奏，在入弯前制动。"
+
+msgid "Choose clean lines through the alternating barriers."
+msgstr "预判转向，连续穿过交错的障碍。"
+
+msgid "Slow is smooth. Thread the narrow corridors."
+msgstr "放慢车速，贴着窄道的中线前进。"
+
+msgid "%s  GOLD %.1fs / SILVER %.1fs"
+msgstr "%s  金牌 %.1f秒 / 银牌 %.1f秒"
+
+msgid "READY  %d  /  follow the glowing numbered gates"
+msgstr "准备  %d  /  按顺序穿过发光的检查点"
+
+msgid "Next: gate %02d  |  obstacle contact +1s  |  recovery +3s"
+msgstr "下一个检查点 %02d  ·  碰撞罚时 1 秒  ·  返回检查点罚时 3 秒"
+
+msgid "PAUSED  /  timer and driving are frozen"
+msgstr "已暂停  /  计时和车辆均已停止"
+
+msgid "GATE %02d  /  clean line to %02d"
+msgstr "通过 %02d 号检查点，前往 %02d 号"
+
+msgid "Follow the order: gate %02d is next"
+msgstr "请按顺序通过检查点：下一站 %02d 号"
+
+msgid "%02d  NEXT"
+msgstr "%02d  下一站"
+
+msgid "RECOVERED  +3s  /  back to your last checkpoint"
+msgstr "已返回上一检查点，罚时 3 秒"
+
+msgid "OBSTACLE CONTACT  +1s  /  brake for a cleaner line"
+msgstr "碰撞障碍，罚时 1 秒。入弯前可提前制动。"
+
+msgid "GOLD"
+msgstr "金牌"
+
+msgid "SILVER"
+msgstr "银牌"
+
+msgid "COMPLETE"
+msgstr "完赛"
+
+msgid "%s  %s  |  %d contacts / %d recoveries"
+msgstr "%s  %s  ·  碰撞 %d 次 / 返回 %d 次"
+
+msgid "New best"
+msgstr "刷新个人纪录"
+
+msgid "Best time could not be saved"
+msgstr "未能保存最佳成绩"
+
+msgid "Ghost ready"
+msgstr "已解锁影迹"
+
+msgid "Ghost setting not saved"
+msgstr "未能保存影迹设置"
+
+msgid "Language was not saved on this device."
+msgstr "未能在此设备保存语言设置。"
+
+msgid "Course control"
+msgstr "赛道控制"
+
+msgid "Drive"
+msgstr "驾驶"
+
+msgid "Brake"
+msgstr "制动"
+
+msgid "View"
+msgstr "视角"
+
+
+msgid "MOVE"
+msgstr "移动"
+
+msgid "AIM + FIRE"
+msgstr "瞄准发射"
+
+msgid "Previous course"
+msgstr "上一条"
+
+msgid "Next course"
+msgstr "下一条"

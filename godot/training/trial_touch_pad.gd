@@ -9,9 +9,10 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(150, 150)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tree_exiting.connect(clear)
+	resized.connect(queue_redraw)
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if event.device == InputEvent.DEVICE_ID_EMULATION or not is_visible_in_tree():
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and finger < 0 and get_global_rect().has_point(event.position):
@@ -37,7 +38,7 @@ func _input(event: InputEvent) -> void:
 
 func _update_from(screen_position: Vector2) -> void:
 	var local := screen_position - global_position - size * 0.5
-	value = (local / 54.0).limit_length(1.0)
+	value = (local / (54.0 * _scale_factor())).limit_length(1.0)
 	if value.length() < 0.12:
 		value = Vector2.ZERO
 	moved.emit(value)
@@ -50,10 +51,14 @@ func clear() -> void:
 	moved.emit(value)
 	queue_redraw()
 
+func _scale_factor() -> float:
+	return maxf(0.25, minf(size.x, size.y) / 150.0)
+
 func _draw() -> void:
 	var center := size * 0.5
-	draw_circle(center, 68, Color("102b3a"))
-	draw_arc(center, 68, 0, TAU, 64, Color("416175"), 2, true)
-	draw_line(center + Vector2(-48, 0), center + Vector2(48, 0), Color("25495c"), 1, true)
-	draw_line(center + Vector2(0, -48), center + Vector2(0, 48), Color("25495c"), 1, true)
-	draw_circle(center + value * 45.0, 23, Color("42e4ca") if not value.is_zero_approx() else Color("7596a9"))
+	var scale_factor := _scale_factor()
+	draw_circle(center, 68 * scale_factor, Color("102b3a"))
+	draw_arc(center, 68 * scale_factor, 0, TAU, 64, Color("416175"), 2, true)
+	draw_line(center + Vector2(-48, 0) * scale_factor, center + Vector2(48, 0) * scale_factor, Color("25495c"), 1, true)
+	draw_line(center + Vector2(0, -48) * scale_factor, center + Vector2(0, 48) * scale_factor, Color("25495c"), 1, true)
+	draw_circle(center + value * 45.0 * scale_factor, 23 * scale_factor, Color("42e4ca") if not value.is_zero_approx() else Color("7596a9"))

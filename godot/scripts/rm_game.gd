@@ -2,7 +2,14 @@ extends Node3D
 const RobotActorScene := preload("res://scripts/robot_actor.gd")
 const ProjectileScene := preload("res://scripts/projectile.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
+const ArenaNavigation := preload("res://scripts/arena_navigation.gd")
 const MATCH_DURATION := 420.0
+const OPPONENT_OPENING_DELAY := 3.0
+const OPPONENT_FIRE_INTERVAL := 1.2
+const PRACTICE_OPENING_DELAY := 4.0
+const PRACTICE_FIRE_INTERVAL := 1.4
+const PRACTICE_OPPONENT_DAMAGE := 8
+const OPPONENT_WINDUP := 0.55
 
 @onready var arena: Node3D = $Arena
 @onready var camera_rig: Node3D = $CameraRig
@@ -11,22 +18,34 @@ const MATCH_DURATION := 420.0
 var robots: Array[Node] = []
 var projectiles: Array[Node] = []
 var elapsed: float = 0.0
-var running := true
+var running := false
+var match_started := false
+var practice_mode := true
+var opponent_winding_up := false
+var opponent_shot_in := 0.0
 var match_finished := false
 var winner_team := -1
 var score := [0, 0]
 var events: Array[String] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _score_progress := [0.0, 0.0]
+var _opponent_next_fire := PRACTICE_OPENING_DELAY
+var _opponent_fire_at := -1.0
+var _opponent_locked_aim := Vector3.ZERO
 var _mouse_fire := false
 var _keyboard_fire := false
 var _virtual_move := Vector2.ZERO
 var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
 var _has_virtual_aim := false
+var navigation: Node3D
 
 func _ready() -> void:
     rng.seed = 2027
+    navigation = ArenaNavigation.new()
+    navigation.name = "ArenaNavigation"
+    add_child(navigation)
+    navigation.build(arena)
     _spawn_match()
     camera_rig.call("focus", Vector3.ZERO)
     hud.call("bind_game", self)
@@ -108,10 +127,23 @@ func _update_commands() -> void:
     var red_position: Vector3 = red.get("global_position")
     var blue_position: Vector3 = blue.get("global_position")
     var to_red: Vector3 = red_position - blue_position
-    var ai_move := Vector2(to_red.x, to_red.z).normalized()
-    if to_red.length() < 4.0:
-        ai_move = Vector2.ZERO
-    blue.call("set_command", ai_move, red_position, to_red.length() < 10.0)
+    var ai_move: Vector2 = navigation.movement_toward(blue, red_position)
+    # A visible, time-bounded wind-up also locks aim: moving after the warning
+    # creates a real dodge opportunity instead of an unavoidable tracking shot.
+    var in_range := to_red.length() < 10.0
+    var ai_fire := false
+    if not opponent_winding_up and in_range and elapsed >= _opponent_next_fire - OPPONENT_WINDUP:
+        opponent_winding_up = true
+        _opponent_fire_at = maxf(_opponent_next_fire, elapsed + OPPONENT_WINDUP)
+        _opponent_locked_aim = red_position
+    if opponent_winding_up:
+        opponent_shot_in = maxf(0.0, _opponent_fire_at - elapsed)
+        if elapsed >= _opponent_fire_at:
+            ai_fire = in_range
+            opponent_winding_up = false
+            opponent_shot_in = 0.0
+            _opponent_next_fire = elapsed + _opponent_fire_interval()
+    blue.call("set_command", ai_move, _opponent_locked_aim if opponent_winding_up or ai_fire else red_position, ai_fire)
 
 func _aim_point() -> Vector3:
     var camera := get_viewport().get_camera_3d()
@@ -156,6 +188,8 @@ func spawn_projectile(shooter: Node, target: Vector3) -> void:
     var projectile: Node = ProjectileScene.new()
     arena.add_child(projectile)
     projectile.call("configure", shooter.get("global_position"), target, shooter.get("team"), shooter)
+    if practice_mode and int(shooter.get("team")) == 1:
+        projectile.set("damage", PRACTICE_OPPONENT_DAMAGE)
     projectiles.append(projectile)
     projectile.tree_exiting.connect(_forget_projectile.bind(projectile), CONNECT_ONE_SHOT)
 
@@ -172,8 +206,40 @@ func _update_objectives(delta: float) -> void:
             _score_progress[team] += delta * 10.0
             score[team] = int(floor(_score_progress[team] + 0.000001))
 
-func set_running(value: bool) -> void:
+func _opponent_opening_delay() -> float:
+    return PRACTICE_OPENING_DELAY if practice_mode else OPPONENT_OPENING_DELAY
+
+func _opponent_fire_interval() -> float:
+    return PRACTICE_FIRE_INTERVAL if practice_mode else OPPONENT_FIRE_INTERVAL
+
+func set_practice_mode(enabled: bool) -> bool:
+    if match_started or match_finished:
+        return false
+    practice_mode = enabled
+    _opponent_next_fire = _opponent_opening_delay()
+    hud.call("refresh")
+    return true
+
+func get_match_phase() -> StringName:
     if match_finished:
+        return &"finished"
+    if not match_started:
+        return &"ready"
+    return &"active" if running else &"paused"
+
+func start_match() -> void:
+    if match_started or match_finished:
+        return
+    match_started = true
+    running = true
+    _clear_commands()
+    camera_rig.call("cancel_gesture")
+    _log_event("Practice started · Opponent opens after 4 seconds" if practice_mode else "Standard started · Opponent opens after 3 seconds")
+    hud.call("refresh")
+
+func set_running(value: bool) -> void:
+    # Resume is not consent to start: only the explicit Start action leaves ready.
+    if match_finished or not match_started:
         return
     if running == value:
         return
@@ -189,6 +255,8 @@ func _finish_match(winner: int, reason: String) -> void:
     match_finished = true
     running = false
     winner_team = winner
+    opponent_winding_up = false
+    opponent_shot_in = 0.0
     _clear_commands()
     _log_event(reason + " · " + ("Draw" if winner < 0 else ("RED wins" if winner == 0 else "BLUE wins")) + " · Restart to play again")
 
@@ -205,7 +273,12 @@ func reset_match() -> void:
     score = [0, 0]
     _score_progress = [0.0, 0.0]
     events.clear()
-    running = true
+    running = false
+    match_started = false
+    _opponent_next_fire = _opponent_opening_delay()
+    _opponent_fire_at = -1.0
+    opponent_winding_up = false
+    opponent_shot_in = 0.0
     match_finished = false
     winner_team = -1
     _spawn_match()

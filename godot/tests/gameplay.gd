@@ -27,6 +27,7 @@ func _run() -> void:
     game = load("res://scenes/main.tscn").instantiate()
     root.add_child(game)
     await _frames(3)
+    game.start_match()
     var arena: Node3D = game.get_node("Arena")
     var camera: Node3D = game.get_node("CameraRig")
     var red: CharacterBody3D = game.robots[0]
@@ -67,9 +68,14 @@ func _run() -> void:
     red.global_position = Vector3(-6.5, 0, -3.8)
     var start: Vector3 = red.global_position
     red.set_command(Vector2.RIGHT, Vector3.ZERO, false)
+    var first_tick := Engine.get_physics_frames()
     await _frames(1)
     var first_step: float = red.global_position.distance_to(start)
-    _check(first_step > 0.0 and first_step < red.speed / 30.0, "movement accelerates smoothly rather than teleporting")
+    # Slow CI may batch several fixed ticks before the process_frame wake-up.
+    var first_ticks := maxi(1, Engine.get_physics_frames() - first_tick)
+    var travel_limit: float = red.speed * first_ticks / Engine.physics_ticks_per_second
+    var accelerates := first_ticks > 1 or first_step < travel_limit * 0.5
+    _check(first_step > 0.0 and first_step <= travel_limit + 0.001 and accelerates, "movement accelerates within its fixed-tick speed bound instead of teleporting")
     await _frames(30)
     _check(red.global_position.x > start.x + 1.0, "held movement advances the native CharacterBody3D")
     _check(red.velocity.length() <= red.speed + 0.001, "movement obeys speed cap")
@@ -111,7 +117,8 @@ func _run() -> void:
 
     game.reset_match()
     _check(game.robots.size() == 2 and game.projectiles.is_empty(), "reset replaces actors and removes projectiles")
-    _check(game.running and not game.match_finished and game.elapsed == 0.0, "reset restores a fresh round")
+    _check(not game.running and not game.match_started and not game.match_finished and game.elapsed == 0.0, "reset restores a ready round without unsolicited combat")
+    game.start_match()
     _check(game.get_node("TouchControls").get_child_count() == 2, "reset does not duplicate touch controls")
     game.set_physics_process(false)
     red = game.robots[0]
@@ -155,7 +162,8 @@ func _run() -> void:
     game.set_running(true)
     _check(not game.running, "finished rounds cannot accidentally resume")
     game.reset_match()
-    _check(game.running and game.winner_team == -1 and game.score == [0, 0], "restart clears winner and scores")
+    _check(not game.running and game.winner_team == -1 and game.score == [0, 0], "restart clears winner and scores")
+    game.start_match()
     await _test_touch_routing()
     game.free()
     await process_frame

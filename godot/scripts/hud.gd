@@ -2,9 +2,9 @@ extends CanvasLayer
 ## Pitwall: a live scoreboard, a non-blocking field and a keyboard/touch pit menu.
 const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
-const HAN = preload("res://visual/type/pitwall-han.otf")
+const Language := preload("res://ui/interface_language.gd")
+const TouchScroll := preload("res://ui/touch_scroll.gd")
 const TRIALS := "res://scenes/driving_trials.tscn"
-const PREFS := "user://pitwall_ui.cfg"
 
 var game: Node3D
 var root: Control
@@ -27,12 +27,19 @@ var tape: PanelContainer
 var tape_label: Label
 var shade: ColorRect
 var menu: PanelContainer
+var center: CenterContainer
+var section_label: Label
 var scroll: ScrollContainer
 var heading: Label
 var meta: Label
 var guide: Label
 var resume: Button
 var restart: Button
+var pace_group: HBoxContainer
+var pace_title: Label
+var practice: Button
+var standard: Button
+var pace_description: Label
 var trials: Button
 var language: Button
 var english := true
@@ -42,21 +49,16 @@ var _end_shown := false
 var _translated: Array = []
 
 func _ready() -> void:
-	var prefs := ConfigFile.new()
-	english = not TranslationServer.get_locale().begins_with("zh")
-	if prefs.load(PREFS) == OK:
-		english = prefs.get_value("hud", "english", english) == true
+	Language.initialize()
+	english = Language.english
 	layer = 12
 	root = Control.new()
 	root.name = "Pitwall"
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var typeface := FontVariation.new()
-	typeface.base_font = ThemeDB.fallback_font
-	typeface.fallbacks = [HAN]
 	var theme := Theme.new()
-	theme.default_font = typeface
+	theme.default_font = Language.font()
 	root.theme = theme
 	_build_scoreboard()
 	_build_tape()
@@ -168,13 +170,13 @@ func _build_menu() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color("#0b141dcf")
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
+	center = CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu = UI.panel("RaceDesk", 20, 16)
 	center.add_child(menu)
-	scroll = ScrollContainer.new()
+	scroll = TouchScroll.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	menu.add_child(scroll)
@@ -184,13 +186,24 @@ func _build_menu() -> void:
 	var eyebrow := UI.hbox(10)
 	box.add_child(eyebrow)
 	eyebrow.add_child(Mark.new())
-	eyebrow.add_child(UI.label("PITWALL   /   FIELD CONTROL", 15, UI.GOLD, true))
+	section_label = UI.label("", 15, UI.GOLD, true)
+	eyebrow.add_child(section_label)
 	box.add_child(UI.rule(UI.STROKE))
 	heading = UI.label("", 28, UI.WHITE, true)
 	box.add_child(heading)
 	meta = UI.label("", 16, UI.SOFT)
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(meta)
+	pace_group = UI.hbox(8)
+	box.add_child(pace_group)
+	pace_title = UI.label("", 16, UI.SOFT, true)
+	pace_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pace_group.add_child(pace_title)
+	practice = _pace_button(true)
+	standard = _pace_button(false)
+	pace_description = UI.label("", 15, UI.MINT)
+	pace_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(pace_description)
 	resume = UI.button("", _primary, true)
 	resume.name = "Continue"
 	box.add_child(resume)
@@ -209,6 +222,19 @@ func _build_menu() -> void:
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(guide)
 	shade.hide()
+
+func _pace_button(is_practice: bool) -> Button:
+	var btn := UI.button("", func():
+		if is_instance_valid(game) and _ready_to_start() and game.has_method("set_practice_mode"):
+			game.call("set_practice_mode", is_practice)
+			_update_menu()
+	)
+	btn.name = "PracticePace" if is_practice else "StandardPace"
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.toggle_mode = true
+	btn.add_theme_stylebox_override("pressed", UI.style(Color("#25423f"), UI.MINT, 14, 6))
+	pace_group.add_child(btn)
+	return btn
 
 func _layout() -> void:
 	if not is_instance_valid(menu):
@@ -249,7 +275,7 @@ func _layout() -> void:
 	tape.offset_right = size_limit * 0.5
 	tape.offset_top = -64
 	tape.offset_bottom = -24
-	menu.custom_minimum_size = Vector2(minf(404, maxf(260, s.x - 24)), 0)
+	menu.custom_minimum_size = Vector2(minf(436, maxf(260, s.x - 24)), 0)
 	# A real scroll viewport keeps the last actions reachable in short aspect ratios.
 	scroll.custom_minimum_size.y = minf(432.0 if ResourceLoader.exists(TRIALS) else 378.0, maxf(130, s.y - 78))
 	_update_menu()
@@ -267,7 +293,7 @@ func toggle_menu() -> void:
 			restarting = false
 			_update_menu()
 			resume.grab_focus()
-		elif not _finished():
+		elif not _finished() and not _ready_to_start():
 			_close_menu()
 	else:
 		_open_menu()
@@ -275,7 +301,7 @@ func toggle_menu() -> void:
 func _open_menu() -> void:
 	restarting = false
 	shade.show()
-	if not _finished():
+	if not _finished() and not _ready_to_start():
 		game.call("set_running", false)
 	controls.hide()
 	if game.has_method("clear_virtual_input"):
@@ -309,6 +335,10 @@ func _primary() -> void:
 		restarting = false
 		_end_shown = false
 		game.call("reset_match")
+		_update_menu()
+		resume.grab_focus()
+	elif _ready_to_start():
+		game.call("start_match")
 		_close_menu()
 	else:
 		_close_menu()
@@ -321,10 +351,9 @@ func _enter_trials() -> void:
 		meta.text = _t("Could not load the driving trials.", "未能加载驾驶试炼。")
 
 func _switch_language() -> void:
-	english = not english
-	var prefs := ConfigFile.new()
-	prefs.set_value("hud", "english", english)
-	prefs.save(PREFS)
+	var err := Language.select(not english)
+	english = Language.english
+	language.tooltip_text = tr("Language was not saved on this device.") if err != OK else ""
 	_apply_language()
 	refresh()
 
@@ -337,6 +366,9 @@ func _apply_language() -> void:
 	language.text = "Language  /  简体中文" if english else "界面语言  /  English"
 	_update_menu()
 
+func _ready_to_start() -> bool:
+	return is_instance_valid(game) and game.get("match_started") == false
+
 func _finished() -> bool:
 	return is_instance_valid(game) and (game.get("match_finished") == true or float(game.get("elapsed")) >= 420.0)
 
@@ -344,8 +376,16 @@ func _update_menu() -> void:
 	if not is_instance_valid(guide):
 		return
 	var ended := _finished()
+	var ready_now := _ready_to_start() and not ended
+	section_label.text = _t("PITWALL   /   DRIVER BRIEF", "PITWALL   /   赛前简报") if ready_now else _t("PITWALL   /   FIELD CONTROL", "PITWALL   /   赛场控制")
+	shade.color = Color("#07111b60") if ready_now else Color("#0b141dcf")
+	# Keep the player's red starting bay visible next to its briefing.
+	center.anchor_left = 0.45 if ready_now and root.size.x >= 940 else 0.0
 	heading.text = _t("Restart the match?", "重新开始比赛？") if restarting else _t("Race desk", "赛场控制台")
 	meta.text = _t("Your current score will reset.", "当前比分将清零。") if restarting else _t("Match paused. The field is on hold.", "比赛已暂停，可继续比赛或切换模式。")
+	if ready_now:
+		heading.text = _t("Take the red lane", "进入红方赛道")
+		meta.text = _t("Pilot RED-01. Stay inside the red scoring zone to earn points. The clock starts only when you do.", "你将驾驶红方 01 号机器人。留在红方得分区内可积累分数，点击开始后才会计时。")
 	if ended and not restarting:
 		var winner: Variant = game.get("winner_team")
 		var results: Array = game.get("score")
@@ -353,12 +393,28 @@ func _update_menu() -> void:
 		meta.text = _t("Final score", "最终比分") + "    %d : %d" % [results[0], results[1]]
 	resume.text = _t("Confirm restart", "确认重新开始") if restarting else (_t("Play again", "再来一局") if ended else _t("Resume match", "继续比赛"))
 	restart.text = _t("Keep this match", "保留本局") if restarting else _t("Restart match", "重新开始")
-	restart.visible = not ended or restarting
+	if ready_now:
+		resume.text = _t("Start match", "开始比赛")
+	pace_group.visible = ready_now and game.has_method("set_practice_mode")
+	pace_description.visible = pace_group.visible
+	if pace_group.visible:
+		var easy := bool(game.get("practice_mode"))
+		pace_title.text = _t("Pace", "节奏")
+		practice.text = _t("Practice", "练习")
+		standard.text = _t("Standard", "标准")
+		practice.set_pressed_no_signal(easy)
+		standard.set_pressed_no_signal(not easy)
+		pace_description.text = _t("Practice: 4 s to get moving. Lighter, slower hits.", "练习：开局有 4 秒准备时间，对手节奏较慢，每次命中扣除的耐久较少。") if easy else _t("Standard: 3 s to get moving. Stronger, faster hits.", "标准：开局有 3 秒准备时间，对手出手更快，每次命中扣除的耐久更多。")
+		var target_height := minf(510, maxf(130, root.size.y - 78))
+		scroll.custom_minimum_size.y = target_height
+	else:
+		scroll.custom_minimum_size.y = minf(432, maxf(130, root.size.y - 78))
+	restart.visible = (not ended and not ready_now) or restarting
 	trials.visible = not restarting and ResourceLoader.exists(TRIALS)
 	language.visible = not restarting
 	guide.visible = not restarting
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
-		guide.text = _t("Drive with the left pad. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，拖动场地旋转视角，双指缩放。")
+		guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
 	else:
 		guide.text = _t("WASD / arrows   Move     ·     Left click   Fire\nRight drag   Orbit     ·     Wheel   Zoom", "WASD / 方向键  移动      左键  发射\n按住右键拖动  旋转视角      滚轮  缩放")
 
@@ -369,6 +425,8 @@ func refresh() -> void:
 	timer_label.text = "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]
 	var ended := _finished()
 	phase_label.text = _t("FINAL", "结束") if ended else (_t("LIVE", "进行中") if game.get("running") else _t("HOLD", "暂停"))
+	if _ready_to_start():
+		phase_label.text = _t("READY", "待开始")
 	phase_label.modulate = Color.WHITE if game.get("running") else UI.GOLD
 	var points: Array = game.get("score")
 	for i in range(mini(points.size(), 2)):
@@ -383,6 +441,11 @@ func refresh() -> void:
 		health[i].max_value = int(robot.get("max_hp"))
 		health[i].value = hp
 		conditions[i].text = ("%d HP" % hp) if hp > 0 else _t("DISABLED", "已退场")
+		if i == 1:
+			var winding: bool = game.get("opponent_winding_up") == true and game.get("running") == true
+			conditions[i].modulate = UI.GOLD if winding else Color.WHITE
+			if winding:
+				conditions[i].text = _t("◆ WIND-UP", "◆ 准备出手")
 	var items: Array = game.get("events")
 	if not items.is_empty():
 		last_event = str(items[0])
@@ -404,6 +467,18 @@ func refresh() -> void:
 			_open_menu()
 
 func _readable_event(raw: String) -> String:
+	if _ready_to_start() or raw.begins_with("Training match ready"):
+		return _t("RED-01   /   Standing by on the red lane.", "红方 01 号机器人已就位。")
+	if raw.begins_with("Practice started") or raw.begins_with("Standard started"):
+		return _t("Match live. Watch the blue status for its wind-up.", "比赛开始。蓝方状态栏会提示对手即将出手。")
+	if raw.ends_with(" disabled"):
+		return _t("%s retired.", "%s 已退场。") % raw.trim_suffix(" disabled")
+	if raw.contains(" HP "):
+		var bits := raw.split(" HP ", false, 1)
+		if bits.size() == 2:
+			return _t("%s  ·  %s HP remaining", "%s  ·  剩余耐久 %s") % [bits[0], bits[1]]
+	if _finished():
+		return _t("Full time. Check the final result at the race desk.", "比赛结束，可在赛场控制台查看最终比分。")
 	if raw.contains("simulation online") or raw.is_empty():
 		return _t("Match live. Drive your red unit on the field.", "比赛开始，请操控红方机器人。")
 	if raw == "Simulation resumed":
