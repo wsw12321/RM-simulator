@@ -42,6 +42,8 @@ func _build_collision() -> void:
     add_child(shape)
 
 func _build_visual() -> void:
+    if DisplayServer.get_name() == "headless":
+        return
     base_material = StandardMaterial3D.new()
     base_material.albedo_color = Color("#ff5367") if team == 0 else Color("#4ca7ff")
     base_material.metallic = 0.68
@@ -61,7 +63,6 @@ func _build_visual() -> void:
     torus.outer_radius = 0.82
     ring.mesh = torus
     ring.position.y = 0.18
-    ring.rotation_degrees.x = 90
     ring.material_override = _emissive_material(base_material.albedo_color, 2.5)
     add_child(ring)
     turret_mesh = MeshInstance3D.new()

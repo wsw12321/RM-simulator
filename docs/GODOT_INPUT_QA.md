@@ -22,7 +22,7 @@ Run with the same Godot **4.3** version as CI:
 RM_HEADLESS_SMOKE=1 godot --headless --path godot --script res://scripts/smoke.gd
 ```
 
-The existing CI entry now loads `tests/gameplay.gd`, instantiates the real main scene, and verifies movement, view-relative direction, bounds, robot collisions, pause, resume, reset, scene cleanup, round completion, objective accrual, and swept engine collision against both actors and cover. Success prints `GODOT_GAMEPLAY_OK` and the compatible `GODOT_SMOKE_OK` marker. Godot 4.3's dummy renderer may print its known mesh-resource cleanup errors in a headless run; script errors and the process exit code still matter, and visual verification needs an actual rendered run.
+The existing CI entry now loads `tests/gameplay.gd`, instantiates the real main scene, and verifies movement, view-relative direction, bounds, robot collisions, pause, resume, reset, scene cleanup, round completion, objective accrual, and swept engine collision against both actors and cover. Success prints `GODOT_GAMEPLAY_OK` and the compatible `GODOT_SMOKE_OK` marker. Headless runs skip display-only primitive meshes while retaining the real physics nodes, collisions, and GUI input routing. Any script or engine error in the probe must be investigated; visual verification separately needs an actual rendered run.
 
 Manual entry-path verification after combining presentation changes:
 
@@ -34,3 +34,18 @@ Manual entry-path verification after combining presentation changes:
 6. Finish a round. The clock and actors stop, and restarting begins a clean round.
 
 This is a playable training slice, not certification of official RMUC rules or physical robot behavior. The probes operate solely on virtual game objects.
+
+## Fail-closed CI probe runner
+
+Prefer the wrapper when a build must fail on runtime errors, missing completion
+markers, or a hung script:
+
+```sh
+python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK --expect GODOT_SMOKE_OK
+python tools/check_godot_probe.py --godot "$GODOT_BIN" --scene res://scenes/main.tscn --frames 8
+python -m unittest discover -s tests -p test_godot_probe.py
+```
+
+`--import-only` performs the initial editor import and applies the same error
+checks. `--timeout` defaults to 60 seconds. A headless showcase instantiation is
+only a parser/lifecycle check, **not** a rendered visual acceptance test.

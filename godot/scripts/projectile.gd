@@ -36,6 +36,9 @@ func configure(origin: Vector3, target: Vector3, team: int, shooter: Node) -> vo
     if shooter is CollisionObject3D:
         sweep.add_exception(shooter)
     add_child(sweep)
+    body_entered.connect(_on_body_entered)
+    if DisplayServer.get_name() == "headless":
+        return
     var mesh := MeshInstance3D.new()
     var ball := SphereMesh.new()
     ball.radius = 0.15
@@ -49,7 +52,6 @@ func configure(origin: Vector3, target: Vector3, team: int, shooter: Node) -> vo
     trail.mesh = beam
     trail.material_override = mesh.material_override
     add_child(trail)
-    body_entered.connect(_on_body_entered)
 
 func _physics_process(delta: float) -> void:
     if _spent:

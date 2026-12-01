@@ -24,6 +24,8 @@ func _build_floor() -> void:
     shape.position.y = -0.18
     floor_body.add_child(shape)
     add_child(floor_body)
+    if DisplayServer.get_name() == "headless":
+        return
     var mesh := MeshInstance3D.new()
     var plane := BoxMesh.new()
     plane.size = Vector3(FIELD_SIZE.x, 0.35, FIELD_SIZE.y)
@@ -71,6 +73,8 @@ func _add_wall(pos: Vector3, size: Vector3) -> void:
     body.add_child(shape)
     body.position = pos
     add_child(body)
+    if DisplayServer.get_name() == "headless":
+        return
     var mesh := MeshInstance3D.new()
     var cube := BoxMesh.new()
     cube.size = size
@@ -103,6 +107,9 @@ func _add_zone(id: String, pos: Vector3, tint: Color) -> void:
     area.add_child(shape)
     area.position = pos
     add_child(area)
+    zones.append(area)
+    if DisplayServer.get_name() == "headless":
+        return
     var ring := MeshInstance3D.new()
     var torus := TorusMesh.new()
     torus.inner_radius = ZONE_RADIUS - 0.12
@@ -123,7 +130,6 @@ func _add_zone(id: String, pos: Vector3, tint: Color) -> void:
     beacon.position = pos + Vector3.UP * 0.62
     beacon.material_override = _mat(tint, 0.35, 0.2, true)
     add_child(beacon)
-    zones.append(area)
 
 func _mat(color: Color, metallic: float, roughness: float, emission := false) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()
