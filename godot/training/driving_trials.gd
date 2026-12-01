@@ -1,10 +1,13 @@
 extends Node3D
 ## Self-contained, non-combat practice scene. No dependency on legacy event replay.
+const Language := preload("res://ui/interface_language.gd")
 const State := preload("res://training/trial_state.gd")
 const Courses := preload("res://training/trial_courses.gd")
 const Records := preload("res://training/trial_records.gd")
 const Driver := preload("res://training/trial_driver.gd")
 const Hud := preload("res://training/trial_hud.gd")
+const GhostPath := preload("res://training/trial_ghost_path.gd")
+const GhostVisual := preload("res://training/trial_ghost_visual.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -23,10 +26,19 @@ var camera_zoom := 23.0
 var touch_movement := Vector2.ZERO
 var resume_point := Vector3.ZERO
 var transient_message := ""
+var transient_args: Array = []
 var message_remaining := 0.0
-var finish_message := ""
+var finish_result: Dictionary = {}
 var orbiting := false
 var previous_content_scale_size := Vector2i.ZERO
+var ghost: Node3D
+var capture := GhostPath.new()
+var ghost_track := PackedFloat32Array()
+var comparison_splits := PackedFloat64Array()
+var last_split_delta := 0.0
+var has_split := false
+var ghost_enabled := false
+var ghost_save_note := ""
 # Tests can supply a private record file and input without changing the actual physics path.
 var record_file := Records.FILE_PATH
 var test_movement := Vector3.ZERO
@@ -36,10 +48,12 @@ func _ready() -> void:
 	previous_content_scale_size = get_tree().root.content_scale_size
 	get_tree().root.content_scale_size = Vector2i(1100, 700)
 	records = Records.new(record_file)
+	ghost_enabled = records.ghost_enabled
 	_build_environment()
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_courses(courses)
+	hud.interface_changed.connect(_on_display_changed)
 	hud.start_requested.connect(start_run)
 	hud.pause_requested.connect(toggle_pause)
 	hud.restart_requested.connect(restart_run)
@@ -48,9 +62,10 @@ func _ready() -> void:
 	hud.course_selected.connect(select_course)
 	hud.rotate_requested.connect(func(step: float): camera_yaw += step * PI / 4.0)
 	hud.zoom_requested.connect(func(step: float): camera_zoom = clampf(camera_zoom + step * 2.0, 17.0, 34.0))
+	hud.ghost_toggled.connect(_set_ghost_enabled)
 	hud.movement_changed.connect(func(value: Vector2): touch_movement = value)
 	state.finished.connect(_finished)
-	state.changed.connect(_refresh_gate_visuals)
+	state.changed.connect(_on_display_changed)
 	select_course(0)
 
 func select_course(index: int) -> void:
@@ -67,14 +82,20 @@ func select_course(index: int) -> void:
 	world.name = "TrainingCourse"
 	add_child(world)
 	_build_course()
+	ghost_track = records.best_ghost(course.id)
+	comparison_splits = records.best_splits(course.id)
+	capture = GhostPath.new()
+	last_split_delta = 0.0
+	has_split = false
 	state.reset(course.gates.size())
 	resume_point = course.spawn
 	driver.teleport(resume_point)
 	hud.clear_controls()
 	test_movement = Vector3.ZERO
 	transient_message = ""
-	finish_message = ""
+	finish_result = {}
 	message_remaining = 0.0
+	ghost_save_note = ""
 	_refresh_gate_visuals()
 
 func _build_course() -> void:
@@ -104,6 +125,9 @@ func _build_course() -> void:
 	driver.name = "TrialDriver"
 	world.add_child(driver)
 	driver.obstacle_contact.connect(_on_contact)
+	ghost = GhostVisual.new()
+	ghost.name = "PersonalBestGhost"
+	world.add_child(ghost)
 
 func _build_gate(index: int, point: Vector3) -> void:
 	var area := Area3D.new()
@@ -133,6 +157,7 @@ func _build_gate(index: int, point: Vector3) -> void:
 		var label := Label3D.new()
 		label.position.y = 2.0
 		label.text = "%02d" % (index + 1)
+		label.font = Language.font()
 		label.font_size = 48
 		label.pixel_size = 0.009
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -147,13 +172,20 @@ func _build_gate(index: int, point: Vector3) -> void:
 func _gate_entered(index: int, body: Node3D) -> void:
 	if body != driver:
 		return
+	if state.phase == State.Phase.RUNNING and index == state.next_gate and index < comparison_splits.size():
+		last_split_delta = state.total() - comparison_splits[index]
+		has_split = true
 	if state.accept_gate(index):
 		# The gate center is a clear, reproducible recovery point. It does not award another gate.
 		resume_point = course.gates[index]
 		if state.phase != State.Phase.FINISHED:
-			_show_message("GATE %02d  /  clean line to %02d" % [index + 1, index + 2])
+			_show_message("GATE %02d  /  clean line to %02d", [index + 1, index + 2])
 	elif state.phase == State.Phase.RUNNING and index > state.next_gate:
-		_show_message("Follow the order: gate %02d is next" % (state.next_gate + 1))
+		_show_message("Follow the order: gate %02d is next", [state.next_gate + 1])
+
+func _on_display_changed() -> void:
+	_refresh_gate_visuals()
+	_present_hud()
 
 func _refresh_gate_visuals() -> void:
 	for i in gate_materials.size():
@@ -165,13 +197,15 @@ func _refresh_gate_visuals() -> void:
 		if i >= gate_labels.size():
 			continue
 		gate_labels[i].modulate = Color("d9fff4") if i == state.next_gate else Color("7492a0")
-		gate_labels[i].text = "%02d%s" % [i + 1, "  NEXT" if i == state.next_gate else ""]
+		gate_labels[i].text = (tr("%02d  NEXT") if i == state.next_gate else "%02d") % (i + 1)
 
 func _physics_process(delta: float) -> void:
 	state.tick(delta)
 	if driver == null:
 		return
 	driver.enabled = state.phase == State.Phase.RUNNING
+	if driver.enabled:
+		capture.capture(state.elapsed, driver.global_position, driver.visual_yaw())
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if not touch_movement.is_zero_approx():
 		movement = touch_movement
@@ -184,21 +218,33 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_camera()
+	_update_ghost()
 	message_remaining = maxf(0.0, message_remaining - delta)
+	_present_hud()
+
+func _present_hud() -> void:
+	if hud == null or course.is_empty() or records == null:
+		return
 	var message: String = course.get("subtitle", "")
 	match state.phase:
 		State.Phase.READY:
-			message = "%s  GOLD %.1fs / SILVER %.1fs" % [course.subtitle, course.gold, course.silver]
+			message = tr("%s  GOLD %.1fs / SILVER %.1fs") % [tr(course.subtitle), course.gold, course.silver]
 		State.Phase.COUNTDOWN:
-			message = "READY  %d  /  follow the glowing numbered gates" % maxi(1, int(ceil(state.countdown)))
+			message = tr("READY  %d  /  follow the glowing numbered gates") % maxi(1, int(ceil(state.countdown)))
 		State.Phase.RUNNING:
-			message = transient_message if message_remaining > 0.0 else "Next: gate %02d  |  obstacle contact +1s  |  recovery +3s" % (state.next_gate + 1)
+			if message_remaining > 0.0:
+				message = tr(transient_message)
+				if not transient_args.is_empty():
+					message = message % transient_args
+			else:
+				message = tr("Next: gate %02d  |  obstacle contact +1s  |  recovery +3s") % (state.next_gate + 1)
 		State.Phase.PAUSED:
-			message = "PAUSED  /  timer and driving are frozen"
+			message = tr("PAUSED  /  timer and driving are frozen")
 		State.Phase.FINISHED:
-			message = finish_message
+			message = _finish_text()
 	if hud != null:
-		hud.refresh(state, records.best(course.id), message)
+		hud.refresh(state, records.best(course.id), message + ("  |  " + tr(ghost_save_note) if not ghost_save_note.is_empty() else ""))
+		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
 
 func start_run() -> void:
 	hud.clear_controls()
@@ -216,26 +262,55 @@ func toggle_pause() -> void:
 
 func recover_driver() -> void:
 	if state.recover():
+		capture.invalidate()
 		driver.teleport(resume_point)
 		hud.clear_controls()
 		_show_message("RECOVERED  +3s  /  back to your last checkpoint")
 
 func _on_contact() -> void:
 	state.add_contact()
+	capture.invalidate()
 	_show_message("OBSTACLE CONTACT  +1s  /  brake for a cleaner line")
 
 func _finished() -> void:
 	driver.enabled = false
 	driver.velocity = Vector3.ZERO
 	hud.clear_controls()
-	var result: Dictionary = records.consider(course.id, state.total())
-	var medal := "GOLD" if state.total() <= course.gold else ("SILVER" if state.total() <= course.silver else "COMPLETE")
-	finish_message = "%s  %s  |  %d contacts / %d recoveries" % [medal, State.format_time(state.total()), state.contacts, state.recoveries]
-	if result.improved:
-		finish_message += "  |  NEW BEST" if result.saved else "  |  Best time could not be saved"
+	capture.capture(state.elapsed, driver.global_position, driver.visual_yaw(), true)
+	var result: Dictionary = records.consider(course.id, state.total(), state.splits, capture.samples)
+	finish_result = {
+		"medal": "GOLD" if state.total() <= course.gold else ("SILVER" if state.total() <= course.silver else "COMPLETE"),
+		"improved": result.improved, "saved": result.saved,
+		"ghost_ready": result.saved and not records.best_ghost(course.id).is_empty(),
+	}
 
-func _show_message(text: String) -> void:
+func _finish_text() -> String:
+	if finish_result.is_empty():
+		return ""
+	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(finish_result.medal), State.format_time(state.total()), state.contacts, state.recoveries]
+	if finish_result.improved:
+		text += "  |  " + (tr("New best") if finish_result.saved else tr("Best time could not be saved"))
+		if finish_result.ghost_ready:
+			text += "  |  " + tr("Ghost ready")
+	return text
+
+func _set_ghost_enabled(enabled: bool) -> void:
+	ghost_enabled = enabled
+	ghost_save_note = "" if records.set_ghost_enabled(enabled) else "Ghost setting not saved"
+	_update_ghost()
+
+func _update_ghost() -> void:
+	if ghost == null:
+		return
+	var running := state.phase == State.Phase.RUNNING or (state.phase == State.Phase.PAUSED and state.resume_phase == State.Phase.RUNNING)
+	if running and ghost_enabled and not ghost_track.is_empty() and state.elapsed <= ghost_track[ghost_track.size() - GhostPath.STRIDE]:
+		ghost.show_pose(GhostPath.pose_at(ghost_track, state.elapsed))
+	else:
+		ghost.visible = false
+
+func _show_message(text: String, args: Array = []) -> void:
 	transient_message = text
+	transient_args = args
 	message_remaining = 2.5
 
 func _unhandled_input(event: InputEvent) -> void:

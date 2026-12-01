@@ -67,6 +67,9 @@ func _physics_process(delta: float) -> void:
 			obstacle_contact.emit()
 			break
 
+func visual_yaw() -> float:
+	return wrapf(visuals.rotation.y, -PI, PI)
+
 func teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO

@@ -174,7 +174,12 @@ jobs:
           set -euo pipefail
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
-          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/camera_gestures.gd --expect GODOT_CAMERA_GESTURES_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/navigation.gd --expect GODOT_NAVIGATION_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK --fixed-fps 60
 
       # This is a scene lifecycle check, not rendered visual acceptance.
       - name: Instantiate visual showcase headlessly

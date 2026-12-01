@@ -1,7 +1,10 @@
 extends CanvasLayer
+const Language := preload("res://ui/interface_language.gd")
+const Mark := preload("res://visual/pitwall_mark.gd")
 const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
+signal interface_changed
 signal start_requested
 signal pause_requested
 signal restart_requested
@@ -11,9 +14,12 @@ signal course_selected(index: int)
 signal rotate_requested(step: float)
 signal zoom_requested(step: float)
 signal movement_changed(value: Vector2)
+signal ghost_toggled(enabled: bool)
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
+var split_label: Label
+var ghost_button: CheckButton
 var status_label: Label
 var start_button: Button
 var pause_button: Button
@@ -26,8 +32,16 @@ var top_margin: MarginContainer
 var footer: MarginContainer
 var screen_root: Control
 var touch_row: HBoxContainer
+var comparison_cache := []
+var courses_cache: Array[Dictionary] = []
+var back: Button
+var title: Label
+var hint: Label
+var language_button: Button
+var _captions: Array = []
 
 func _ready() -> void:
+	Language.initialize()
 	var root := Control.new()
 	screen_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,10 +59,16 @@ func _ready() -> void:
 	top_margin.add_child(top)
 	var heading := HBoxContainer.new()
 	top.add_child(heading)
-	var title := _label("DRIVING / TRIALS", 22)
+	heading.add_child(Mark.new())
+	title = _label("", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
-	heading.add_child(_button("Back to match", func(): exit_requested.emit()))
+	language_button = _button("", _toggle_language)
+	language_button.name = "Language"
+	heading.add_child(language_button)
+	back = _button("Back to match", func(): exit_requested.emit())
+	back.name = "ReturnToMatch"
+	heading.add_child(back)
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 16)
 	top.add_child(row)
@@ -65,6 +85,10 @@ func _ready() -> void:
 	best_label = _label("", 16, Color("9bb6c6"))
 	best_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(best_label)
+	split_label = _label("SPLIT  —", 15, Color("adc1ce"))
+	split_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	split_label.custom_minimum_size.x = 154
+	row.add_child(split_label)
 
 	footer = MarginContainer.new()
 	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -95,7 +119,12 @@ func _ready() -> void:
 	actions.add_child(_button("Orbit >", func(): rotate_requested.emit(1.0)))
 	actions.add_child(_button("Zoom +", func(): zoom_requested.emit(-1.0)))
 	actions.add_child(_button("Zoom -", func(): zoom_requested.emit(1.0)))
-	var hint := _label("WASD / arrows: camera-relative drive  |  Space: precision brake  |  Right drag: orbit  |  Wheel: zoom", 14, Color("9bb6c6"))
+	ghost_button = CheckButton.new()
+	ghost_button.text = "Ghost"
+	ghost_button.custom_minimum_size = Vector2(146, 44)
+	ghost_button.toggled.connect(func(value: bool): ghost_toggled.emit(value))
+	actions.add_child(ghost_button)
+	hint = _label("", 15, Color("adc1ce"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
 	touch_row = HBoxContainer.new()
@@ -114,27 +143,70 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	touch_row.add_child(spacer)
 	brake_button = HoldButton.new()
-	brake_button.text = "HOLD\nBRAKE"
+	brake_button.text = tr("Hold to brake")
+	brake_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	brake_button.custom_minimum_size = Vector2(110, 110)
 	brake_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	brake_button.connect("held_changed", func(value: bool): brake_held = value)
 	touch_row.add_child(brake_button)
 	# Keep touch controls accessible on touch-capable desktop devices too.
 	touch_row.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	_apply_language()
 
 func set_courses(courses: Array[Dictionary]) -> void:
+	courses_cache = courses
+	course_picker.clear()
 	for course in courses:
-		course_picker.add_item(course.title)
+		course_picker.add_item(tr(course.title))
+
+func _toggle_language() -> void:
+	var err := Language.select(not Language.english)
+	_apply_language()
+	if err != OK:
+		language_button.tooltip_text = tr("Language was not saved on this device.")
+	interface_changed.emit()
+
+func _apply_language() -> void:
+	title.text = tr("Driving trials")
+	language_button.text = "简体中文" if Language.english else "English"
+	brake_button.text = tr("Hold to brake")
+	for pair in _captions:
+		pair[0].text = tr(pair[1])
+	var selected := course_picker.selected
+	set_courses(courses_cache)
+	if selected >= 0:
+		course_picker.select(selected)
+	hint.text = tr("Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom.") if touch_row.visible else tr("WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom.")
+	comparison_cache.clear()
 
 func refresh(state: RefCounted, best: float, message: String) -> void:
 	timer_label.text = State.format_time(state.total())
-	detail_label.text = "GATES %02d / %02d   +%.0fs" % [state.next_gate, state.gate_count, state.penalty]
-	best_label.text = "BEST  " + (State.format_time(best) if best > 0.0 else "--:--.--")
+	detail_label.text = tr("GATES %02d / %02d   +%.0fs") % [state.next_gate, state.gate_count, state.penalty]
+	best_label.text = tr("BEST  %s") % (State.format_time(best) if best > 0.0 else "--:--.--")
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
 	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
-	pause_button.text = "Resume [P]" if state.phase == State.Phase.PAUSED else "Pause [P]"
+	pause_button.text = tr("Resume [P]") if state.phase == State.Phase.PAUSED else tr("Pause [P]")
 	recover_button.disabled = state.phase != State.Phase.RUNNING
+
+func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: float) -> void:
+	var snapshot := [enabled, available, has_split, delta]
+	if snapshot == comparison_cache:
+		return
+	comparison_cache = snapshot
+	ghost_button.set_pressed_no_signal(enabled)
+	ghost_button.text = tr("Ghost") if available else tr("Ghost (none)")
+	ghost_button.tooltip_text = tr("Show the marker of your personal best on this course.") if available else tr("Finish a new personal best without penalties to unlock its ghost.")
+	if not has_split:
+		split_label.text = tr("SPLIT  —")
+		split_label.add_theme_color_override("font_color", Color("adc1ce"))
+	elif absf(delta) < 0.005:
+		split_label.text = tr("SPLIT  TIED")
+		split_label.add_theme_color_override("font_color", Color("adc1ce"))
+	else:
+		var ahead := delta < 0.0
+		split_label.text = (tr("%.2fs ahead") if ahead else tr("%.2fs behind")) % absf(delta)
+		split_label.add_theme_color_override("font_color", Color("83e2cc") if ahead else Color("ffc178"))
 
 func play_area() -> Rect2:
 	var viewport_size := screen_root.size
@@ -152,7 +224,9 @@ func clear_controls() -> void:
 
 func _button(text: String, callback: Callable) -> Button:
 	var button := Button.new()
-	button.text = text
+	button.text = tr(text) if not text.is_empty() else ""
+	if not text.is_empty():
+		_captions.append([button, text])
 	button.custom_minimum_size.y = 44
 	button.focus_mode = Control.FOCUS_ALL
 	button.pressed.connect(callback)
@@ -168,6 +242,7 @@ func _label(text: String, font_size: int, color: Color = Color("dbeaf1")) -> Lab
 func _theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = 16
+	theme.default_font = Language.font()
 	for style_name in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("173143") if style_name != "pressed" else Color("285365")

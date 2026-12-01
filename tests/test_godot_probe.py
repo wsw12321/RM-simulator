@@ -30,6 +30,12 @@ class ProbeValidationTests(unittest.TestCase):
         self.assertEqual(probe.validate_output("WARNING: diagnostic\nPASS", 0, ["PASS"]), [])
 
     @patch.object(probe.subprocess, "run")
+    def test_opt_in_simulation_clock(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="PASS")
+        self.assertEqual(probe.main(["--script", "res://long.gd", "--fixed-fps", "60"]), 0)
+        self.assertEqual(run.call_args.args[0][-2:], ["--fixed-fps", "60"])
+
+    @patch.object(probe.subprocess, "run")
     def test_timeout_is_failure(self, run):
         run.side_effect = subprocess.TimeoutExpired(["godot"], 1, output=b"partial log\n")
         self.assertEqual(probe.main(["--script", "res://probe.gd", "--timeout", "1"]), 1)

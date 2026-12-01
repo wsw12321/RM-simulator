@@ -9,6 +9,7 @@ var enabled_on_device := false
 var _was_available := false
 
 class VirtualStick extends Control:
+    const Language := preload("res://ui/interface_language.gd")
     signal changed(value: Vector2)
     var pointer := -1
     var vector := Vector2.ZERO
@@ -29,9 +30,10 @@ class VirtualStick extends Control:
         draw_line(center - Vector2(13, 0), center + Vector2(13, 0), Color(tint, 0.35), 1.0)
         draw_line(center - Vector2(0, 13), center + Vector2(0, 13), Color(tint, 0.35), 1.0)
         draw_circle(center + vector * radius * 0.62, radius * 0.32, Color(tint, 0.65 if pointer >= 0 or mouse_active else 0.3))
-        var font := ThemeDB.fallback_font
-        var text_size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-        draw_string(font, Vector2(center.x - text_size.x * 0.5, size.y - 1), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
+        var font := Language.font()
+        var localized := tr(caption)
+        var text_size := font.get_string_size(localized, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+        draw_string(font, Vector2(center.x - text_size.x * 0.5, size.y - 1), localized, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 
     func _gui_input(event: InputEvent) -> void:
         if event is InputEventScreenTouch and event.pressed and pointer < 0:

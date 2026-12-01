@@ -43,7 +43,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--expect", action="append", default=[])
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--frames", type=int, help="Quit a scene after this many rendered frames")
+    parser.add_argument("--fixed-fps", type=int, help="Use a fixed simulation clock for long physics probes (not a real-time pacing measurement)")
     args = parser.parse_args(argv)
+    if args.fixed_fps is not None and (args.fixed_fps <= 0 or args.import_only):
+        parser.error("--fixed-fps requires a positive rate and a runnable script/scene")
     if args.timeout <= 0 or (args.frames is not None and args.frames <= 0):
         parser.error("timeout and frame count must be positive")
     command = [args.godot, "--headless", "--path", str(args.project), "--audio-driver", "Dummy"]
@@ -51,6 +54,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         command += ["--editor", "--quit"]
     else:
         command += ["--script", args.script] if args.script else ["--scene", args.scene]
+    if args.fixed_fps is not None:
+        command += ["--fixed-fps", str(args.fixed_fps)]
     if args.frames is not None:
         command += ["--quit-after", str(args.frames)]
     environment = dict(os.environ, RM_HEADLESS_SMOKE="1")
