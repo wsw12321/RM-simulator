@@ -2,6 +2,8 @@ extends Node3D
 
 ## A single, camera-relative view controller shared by desktop and touch play.
 ## LMB belongs to gameplay. Gestures are only captured when they start off UI.
+const Preferences := preload("res://settings/camera_preferences.gd")
+const CONTROLLER_DEGREES_PER_SECOND := 95.0
 @export var target_path: NodePath
 @export var distance := 26.0
 @export var min_distance := 12.0
@@ -21,8 +23,10 @@ var _shown_target := Vector3.ZERO
 var _shown_distance := 26.0
 var _shown_pitch := -56.0
 var _shown_yaw := 25.0
+var _view_preferences: Dictionary = Preferences.defaults()
 
 func _ready() -> void:
+    _view_preferences = Preferences.read()
     _snap_view()
 
 func _process(delta: float) -> void:
@@ -30,6 +34,9 @@ func _process(delta: float) -> void:
         var follow := get_node_or_null(target_path) as Node3D
         if follow != null:
             target = follow.global_position
+    if _view_preferences.reduced_motion:
+        _snap_view()
+        return
     var weight := 1.0 - exp(-smoothing_speed * delta)
     _shown_target = _shown_target.lerp(target, weight)
     _shown_distance = lerpf(_shown_distance, distance, weight)
@@ -63,6 +70,23 @@ func reset_view() -> void:
 
 func orbit_step(degrees: float) -> void:
     yaw = wrapf(yaw + degrees, -180.0, 180.0)
+
+func view_preferences() -> Dictionary:
+    return _view_preferences.duplicate()
+
+func apply_view_preferences(snapshot: Dictionary) -> void:
+    _view_preferences = Preferences.normalize(snapshot)
+    cancel_gesture()
+    if _view_preferences.reduced_motion:
+        _snap_view()
+
+func _orbit_delta(degrees: Vector2) -> void:
+    var scale := float(_view_preferences.sensitivity_percent) / 100.0
+    orbit_step(-degrees.x * scale * (-1.0 if _view_preferences.invert_x else 1.0))
+    pitch = clampf(pitch - degrees.y * scale * (-1.0 if _view_preferences.invert_y else 1.0), -78.0, -28.0)
+
+func orbit_from_controller(axis: Vector2, delta: float) -> void:
+    _orbit_delta(axis.limit_length(1.0) * CONTROLLER_DEGREES_PER_SECOND * maxf(delta, 0.0))
 
 func zoom_step(amount: float) -> void:
     distance = clampf(distance + amount, min_distance, max_distance)
@@ -105,8 +129,7 @@ func _unhandled_input(event: InputEvent) -> void:
             zoom_step(zoom_sensitivity)
             get_viewport().set_input_as_handled()
     elif event is InputEventMouseMotion and dragging:
-        orbit_step(-event.relative.x * orbit_sensitivity)
-        pitch = clampf(pitch - event.relative.y * orbit_sensitivity, -78.0, -28.0)
+        _orbit_delta(event.relative * orbit_sensitivity)
         get_viewport().set_input_as_handled()
     elif event is InputEventScreenTouch and event.pressed:
         touch_points[event.index] = event.position
@@ -114,8 +137,7 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event is InputEventScreenDrag and touch_points.has(event.index):
         touch_points[event.index] = event.position
         if touch_points.size() == 1:
-            orbit_step(-event.relative.x * orbit_sensitivity)
-            pitch = clampf(pitch - event.relative.y * orbit_sensitivity, -78.0, -28.0)
+            _orbit_delta(event.relative * orbit_sensitivity)
         elif touch_points.size() >= 2:
             var pinch := _pinch_distance()
             if last_pinch > 0.0:

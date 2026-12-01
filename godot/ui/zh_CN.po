@@ -354,3 +354,132 @@ msgstr "中央线路开阔，两侧设低矮挡板。"
 
 msgid "Staggered floodgates. Follow the marked bypass lanes."
 msgstr "闸门交错，沿标记的旁通道绕行。"
+
+msgid "Controls & camera"
+msgstr "操作与镜头"
+
+msgid "Camera settings"
+msgstr "镜头设置"
+
+msgid "Input guide"
+msgstr "操作指南"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Apply camera changes"
+msgstr "保存并应用镜头设置"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Discard changes"
+msgstr "放弃更改"
+
+msgid "Look speed"
+msgstr "镜头转动速度"
+
+msgid "Changes look speed, not zoom."
+msgstr "只调整视角转动速度，不影响缩放。"
+
+msgid "Slower"
+msgstr "调慢"
+
+msgid "Faster"
+msgstr "调快"
+
+msgid "Camera direction"
+msgstr "镜头方向"
+
+msgid "Invert horizontal"
+msgstr "水平反转"
+
+msgid "Invert vertical"
+msgstr "垂直反转"
+
+msgid "Reduce camera easing"
+msgstr "关闭镜头缓动"
+
+msgid "Reduce easing to stop the camera from gliding after a view change."
+msgstr "镜头直接响应操作，不再缓慢过渡。"
+
+msgid "Restore camera defaults"
+msgstr "恢复默认镜头设置"
+
+msgid "Camera settings apply only in the arena and stay on this device."
+msgstr "镜头设置仅用于赛场，保存在本机。"
+
+msgid "Know your team"
+msgstr "辨认双方"
+
+msgid "RED-01 is your unit. BLUE-01 is the computer opponent."
+msgstr "你驾驶红方 01；蓝方 01 由电脑控制。"
+
+msgid "Mouse & keyboard"
+msgstr "键盘和鼠标"
+
+msgid "WASD or arrow keys"
+msgstr "WASD 或方向键"
+
+msgid "Aim / fire"
+msgstr "瞄准 / 发射"
+
+msgid "Point the mouse; left click or Space fires."
+msgstr "移动鼠标瞄准，按左键或空格键发射。"
+
+msgid "Right or middle drag; Q/E turns. Wheel zooms. Home resets."
+msgstr "按住右键或中键拖动，或按 Q/E 转动视角；滚轮缩放，Home 重置。"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Esc, P or Menu"
+msgstr "Esc、P 或菜单"
+
+msgid "Touch"
+msgstr "触屏"
+
+msgid "Move the left stick."
+msgstr "拖动左侧摇杆。"
+
+msgid "Move the right stick to aim and fire."
+msgstr "拖动右侧摇杆瞄准并发射。"
+
+msgid "Drag the open field; pinch with two fingers to zoom."
+msgstr "拖动空地转动视角，双指捏合缩放。"
+
+msgid "Tap Menu."
+msgstr "点按菜单。"
+
+msgid "Desktop controller"
+msgstr "桌面手柄"
+
+msgid "Drive / view"
+msgstr "驾驶 / 视角"
+
+msgid "Left stick drives; right stick turns the camera."
+msgstr "左摇杆驾驶，右摇杆转动视角。"
+
+msgid "Fire still uses the mouse or Space. Controller play is opt-in for this session only."
+msgstr "仍用鼠标或空格键发射。手柄需手动开启，仅本次进入赛场有效。"
+
+msgid "Menus: D-pad to move focus, A to choose, B to go back, Start to pause."
+msgstr "菜单：方向键移动焦点，A 确认，B 返回，Start 暂停。"
+
+msgid "Controller this session"
+msgstr "本次赛场启用手柄"
+
+msgid "On"
+msgstr "开启"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Camera changes are not saved yet."
+msgstr "镜头更改尚未保存。"
+
+msgid "Not saved. Current camera settings are unchanged."
+msgstr "未能保存，当前镜头设置保持不变。"
+
+msgid "Saved on this device."
+msgstr "已保存在本机。"

@@ -4,6 +4,7 @@ const ProjectileScene := preload("res://scripts/projectile.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const ArenaNavigation := preload("res://scripts/arena_navigation.gd")
 const ArenaCatalog := preload("res://scripts/arena_catalog.gd")
+const GamepadControls := preload("res://ui/gamepad_controls.gd")
 const MATCH_DURATION := 420.0
 const OPPONENT_OPENING_DELAY := 3.0
 const OPPONENT_FIRE_INTERVAL := 1.2
@@ -40,6 +41,10 @@ var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
 var _has_virtual_aim := false
 var navigation: Node3D
+var _gamepad: GamepadControls
+var gamepad_enabled: bool:
+    get:
+        return is_instance_valid(_gamepad) and _gamepad.enabled
 var _arena_id: StringName = ArenaCatalog.DEFAULT_ID
 var arena_id: StringName:
     get:
@@ -50,6 +55,10 @@ func _ready() -> void:
     _rebuild_navigation()
     _spawn_match()
     camera_rig.call("focus", Vector3.ZERO)
+    _gamepad = GamepadControls.new()
+    _gamepad.name = "GamepadControls"
+    _gamepad.game = self
+    add_child(_gamepad)
     hud.call("bind_game", self)
     var controls := TouchControls.new()
     controls.name = "TouchControls"
@@ -149,6 +158,10 @@ func _update_commands() -> void:
     var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
     if _virtual_move.length_squared() > move.length_squared():
         move = _virtual_move
+    if gamepad_enabled:
+        var pad_move := _gamepad.movement()
+        if pad_move.length_squared() > move.length_squared():
+            move = pad_move
     var world_move: Vector2 = camera_rig.call("movement_to_world", move)
     var aim := _aim_point()
     # Do not keep firing through a menu if a press began on the arena.
@@ -201,7 +214,16 @@ func clear_virtual_input() -> void:
     _virtual_fire = false
     _has_virtual_aim = false
 
+func set_gamepad_enabled(enabled: bool) -> void:
+    if is_instance_valid(_gamepad):
+        _gamepad.set_enabled(enabled)
+
+func clear_gamepad_input() -> void:
+    if is_instance_valid(_gamepad):
+        _gamepad.clear_context()
+
 func _clear_commands() -> void:
+    clear_gamepad_input()
     _mouse_fire = false
     _keyboard_fire = false
     clear_virtual_input()
