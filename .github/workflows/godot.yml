@@ -175,6 +175,9 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/camera_gestures.gd --expect GODOT_CAMERA_GESTURES_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/touch_ui.gd --expect GODOT_TOUCH_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/touch_buttons_smoke.gd --expect DRIVING_TOUCH_BUTTONS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/keyboard_focus_smoke.gd --expect DRIVING_KEYBOARD_FOCUS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/navigation.gd --expect GODOT_NAVIGATION_OK --fixed-fps 60

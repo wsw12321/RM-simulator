@@ -4,6 +4,7 @@ const Mark := preload("res://visual/pitwall_mark.gd")
 const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
+const CoursePicker := preload("res://training/trial_course_picker.gd")
 signal interface_changed
 signal start_requested
 signal pause_requested
@@ -24,7 +25,7 @@ var status_label: Label
 var start_button: Button
 var pause_button: Button
 var recover_button: Button
-var course_picker: OptionButton
+var course_picker: CoursePicker
 var touch_pad: Control
 var brake_held := false
 var brake_button: Button
@@ -72,8 +73,7 @@ func _ready() -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 16)
 	top.add_child(row)
-	course_picker = OptionButton.new()
-	course_picker.custom_minimum_size = Vector2(230, 44)
+	course_picker = CoursePicker.new()
 	course_picker.item_selected.connect(func(index: int): course_selected.emit(index))
 	row.add_child(course_picker)
 	timer_label = _label("00:00.00", 30, Color("42e4ca"))
@@ -151,6 +151,11 @@ func _ready() -> void:
 	touch_row.add_child(brake_button)
 	# Keep touch controls accessible on touch-capable desktop devices too.
 	touch_row.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	screen_root.resized.connect(_layout_touch_row)
+	top_margin.resized.connect(_layout_touch_row)
+	footer.resized.connect(_layout_touch_row)
+	touch_row.visibility_changed.connect(_layout_touch_row)
+	_layout_touch_row.call_deferred()
 	_apply_language()
 
 func set_courses(courses: Array[Dictionary]) -> void:
@@ -168,6 +173,7 @@ func _toggle_language() -> void:
 
 func _apply_language() -> void:
 	title.text = tr("Driving trials")
+	course_picker.set_actions(tr("Previous course"), tr("Next course"))
 	language_button.text = "简体中文" if Language.english else "English"
 	brake_button.text = tr("Hold to brake")
 	for pair in _captions:
@@ -212,8 +218,20 @@ func play_area() -> Rect2:
 	var viewport_size := screen_root.size
 	var top := top_margin.get_global_rect().end.y + 16.0
 	var bottom := footer.get_global_rect().position.y - 16.0
-	var side := 180.0 if touch_row.visible else 32.0
+	var side := touch_pad.custom_minimum_size.x + 30.0 if touch_row.visible else 32.0
 	return Rect2(Vector2(side, top), Vector2(maxf(160, viewport_size.x - 2.0 * side), maxf(120, bottom - top)))
+
+func _layout_touch_row() -> void:
+	if not touch_row.visible:
+		return
+	var top := top_margin.get_global_rect().end.y + 5.0
+	var bottom := footer.get_global_rect().position.y - 5.0
+	var pad_size := clampf(bottom - top, 56.0, 150.0)
+	var center := (top + bottom) * 0.5 - screen_root.size.y
+	touch_row.offset_top = center - pad_size * 0.5
+	touch_row.offset_bottom = center + pad_size * 0.5
+	touch_pad.custom_minimum_size = Vector2(pad_size, pad_size)
+	brake_button.custom_minimum_size = Vector2(maxf(84.0, pad_size * 0.733), maxf(48.0, pad_size * 0.733))
 
 func clear_controls() -> void:
 	brake_held = false
@@ -254,5 +272,4 @@ func _theme() -> Theme:
 		style.content_margin_top = 8
 		style.content_margin_bottom = 8
 		theme.set_stylebox(style_name, "Button", style)
-		theme.set_stylebox(style_name, "OptionButton", style)
 	return theme

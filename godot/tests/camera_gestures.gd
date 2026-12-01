@@ -46,9 +46,7 @@ func _run() -> void:
     _check(camera.touch_points.is_empty(), "a touch starting on the ready button does not begin camera orbit")
     _touch(20, ui_point, false)
     await _frames()
-    # In this isolated camera probe the engine contract is invoked explicitly;
-    # desktop_input/pitwall_qa separately verify the real Start button action.
-    game.start_match()
+    _check(game.running and not ui.shade.visible, "the held briefing touch starts the actual match on release")
     game.set_physics_process(false)
     for actor in game.robots:
         actor.set_physics_process(false)

@@ -3,6 +3,7 @@ extends CanvasLayer
 const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const Language := preload("res://ui/interface_language.gd")
+const TouchScroll := preload("res://ui/touch_scroll.gd")
 const TRIALS := "res://scenes/driving_trials.tscn"
 
 var game: Node3D
@@ -175,7 +176,7 @@ func _build_menu() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu = UI.panel("RaceDesk", 20, 16)
 	center.add_child(menu)
-	scroll = ScrollContainer.new()
+	scroll = TouchScroll.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	menu.add_child(scroll)

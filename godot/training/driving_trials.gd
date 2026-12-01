@@ -31,6 +31,9 @@ var message_remaining := 0.0
 var finish_result: Dictionary = {}
 var orbiting := false
 var previous_content_scale_size := Vector2i.ZERO
+var previous_touch_mouse_emulation := false
+var emulated_touch_index := -1
+var emulated_touch_position := Vector2.ZERO
 var ghost: Node3D
 var capture := GhostPath.new()
 var ghost_track := PackedFloat32Array()
@@ -45,6 +48,11 @@ var test_movement := Vector3.ZERO
 var test_input_enabled := false
 
 func _ready() -> void:
+	# Trials use native Godot buttons alongside their two raw-touch controls.
+	# Keep this scene-local; the match needs raw multitouch for camera ownership.
+	previous_touch_mouse_emulation = Input.emulate_mouse_from_touch
+	Input.emulate_mouse_from_touch = true
+	get_window().window_input.connect(_remember_touch)
 	previous_content_scale_size = get_tree().root.content_scale_size
 	get_tree().root.content_scale_size = Vector2i(1100, 700)
 	records = Records.new(record_file)
@@ -319,6 +327,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P: toggle_pause()
 			KEY_R: recover_driver()
 			KEY_ENTER:
+				# Enter is already the native activation key for a focused control.
+				# A focused CheckButton activates on release; don't start/restart on its press.
+				if get_viewport().gui_get_focus_owner() != null:
+					return
 				if state.phase == State.Phase.READY: start_run()
 				else: restart_run()
 			KEY_ESCAPE: exit_to_match()
@@ -332,20 +344,57 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and orbiting:
 		camera_yaw -= event.relative.x * 0.006
 
+func _remember_touch(event: InputEvent) -> void:
+	# Window input is emitted before raw steering/brake controls can consume it.
+	# In Godot 4.3 a canceled in-bounds emulated mouse-up otherwise acts as
+	# confirmation. Use BaseButton's own press-cancellation notification.
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION and event.canceled:
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused is BaseButton:
+			focused.notification(Control.NOTIFICATION_SCROLL_BEGIN)
+	elif event is InputEventScreenTouch:
+		if event.pressed and emulated_touch_index < 0:
+			emulated_touch_index = event.index
+			emulated_touch_position = event.position
+		elif not event.pressed and event.index == emulated_touch_index:
+			emulated_touch_index = -1
+
+func _cancel_emulated_touch() -> void:
+	if emulated_touch_index < 0:
+		return
+	# Release the engine's primary touch before disabling emulation. A canceled
+	# release cannot activate a focused button while leaving or losing focus.
+	var canceled := InputEventScreenTouch.new()
+	canceled.index = emulated_touch_index
+	canceled.position = emulated_touch_position
+	canceled.canceled = true
+	emulated_touch_index = -1
+	Input.parse_input_event(canceled)
+	Input.flush_buffered_events()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hud != null:
+		_cancel_emulated_touch()
 		orbiting = false
 		hud.clear_controls()
 		if state.phase in [State.Phase.RUNNING, State.Phase.COUNTDOWN]:
 			toggle_pause()
 
 func _exit_tree() -> void:
+	_cancel_emulated_touch()
+	var window := get_window()
+	if window != null and window.window_input.is_connected(_remember_touch):
+		window.window_input.disconnect(_remember_touch)
+	Input.emulate_mouse_from_touch = previous_touch_mouse_emulation
 	if previous_content_scale_size != Vector2i.ZERO:
 		get_tree().root.content_scale_size = previous_content_scale_size
 
 func exit_to_match() -> void:
+	_cancel_emulated_touch()
 	hud.clear_controls()
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	# The native raw release follows the synthesized mouse-up in the same
+	# dispatch. Let both finish before removing this scene from the viewport.
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
 
 func _build_environment() -> void:
 	var env := WorldEnvironment.new()

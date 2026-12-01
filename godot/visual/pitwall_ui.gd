@@ -1,5 +1,6 @@
 extends RefCounted
 ## Small reusable components for the live sports-broadcast HUD.
+const TouchButton := preload("res://ui/touch_button.gd")
 const INK := Color("#101a21")
 const SURFACE := Color("#182830")
 const STROKE := Color("#42555c")
@@ -61,7 +62,7 @@ static func rule(ink: Color, h := 1) -> ColorRect:
 	return r
 
 static func button(value: String, callback: Callable, primary := false) -> Button:
-	var b := Button.new()
+	var b := TouchButton.new()
 	b.text = value
 	b.custom_minimum_size = Vector2(0, 48)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
