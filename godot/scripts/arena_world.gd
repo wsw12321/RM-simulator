@@ -4,7 +4,8 @@ const FLOOR_Y := 0.0
 const ZONE_RADIUS := 2.25
 
 var zones: Array[Area3D] = []
-var arena_material: StandardMaterial3D
+const ArenaTrim = preload("res://visual/arena_trim.gd")
+const COURT_SHADER = preload("res://visual/court_surface.gdshader")
 
 func _ready() -> void:
     _build_floor()
@@ -31,31 +32,10 @@ func _build_floor() -> void:
     plane.size = Vector3(FIELD_SIZE.x, 0.35, FIELD_SIZE.y)
     mesh.mesh = plane
     mesh.position.y = -0.18
-    arena_material = StandardMaterial3D.new()
-    arena_material.albedo_color = Color("#0d1c2b")
-    arena_material.metallic = 0.72
-    arena_material.roughness = 0.3
-    mesh.material_override = arena_material
+    var coating := ShaderMaterial.new()
+    coating.shader = COURT_SHADER
+    mesh.material_override = coating
     add_child(mesh)
-    _add_grid_lines()
-
-func _add_grid_lines() -> void:
-    for x in range(-11, 12):
-        var line := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.012, 0.012, FIELD_SIZE.y - 0.4)
-        line.mesh = mesh
-        line.position = Vector3(x, 0.015, 0)
-        line.material_override = _mat(Color(0.12, 0.3, 0.38, 0.35), 0.0, 0.8)
-        add_child(line)
-    for z in range(-7, 8):
-        var line := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(FIELD_SIZE.x - 0.4, 0.012, 0.012)
-        line.mesh = mesh
-        line.position = Vector3(0, 0.016, z)
-        line.material_override = _mat(Color(0.12, 0.3, 0.38, 0.35), 0.0, 0.8)
-        add_child(line)
 
 func _build_walls() -> void:
     _add_wall(Vector3(0, 0.8, -FIELD_SIZE.y * 0.5), Vector3(FIELD_SIZE.x, 1.6, 0.35))
@@ -80,8 +60,9 @@ func _add_wall(pos: Vector3, size: Vector3) -> void:
     cube.size = size
     mesh.mesh = cube
     mesh.position = pos
-    mesh.material_override = _mat(Color("#1b3242"), 0.55, 0.28)
+    mesh.material_override = _mat(Color("#344449"), 0.16, 0.63)
     add_child(mesh)
+    ArenaTrim.build(self, pos, size)
 
 func _build_cover() -> void:
     for data in [
@@ -92,8 +73,8 @@ func _build_cover() -> void:
         _add_wall(data[0], data[1])
 
 func _build_zones() -> void:
-    _add_zone("RED_BASE", Vector3(-8.5, 0.08, 0), Color("#ff5367"))
-    _add_zone("BLUE_BASE", Vector3(8.5, 0.08, 0), Color("#4ca7ff"))
+    _add_zone("RED_BASE", Vector3(-8.5, 0.08, 0), Color("#f0785b"))
+    _add_zone("BLUE_BASE", Vector3(8.5, 0.08, 0), Color("#5bb3d4"))
 
 func _add_zone(id: String, pos: Vector3, tint: Color) -> void:
     var area := Area3D.new()
@@ -118,16 +99,15 @@ func _add_zone(id: String, pos: Vector3, tint: Color) -> void:
     torus.ring_segments = 8
     ring.mesh = torus
     ring.position = pos
-    ring.rotation_degrees.x = 90
     ring.material_override = _mat(tint, 0.25, 0.22, true)
     add_child(ring)
     var beacon := MeshInstance3D.new()
     var cyl := CylinderMesh.new()
-    cyl.top_radius = 0.22
+    cyl.top_radius = 0.29
     cyl.bottom_radius = 0.38
-    cyl.height = 1.25
+    cyl.height = 0.16
     beacon.mesh = cyl
-    beacon.position = pos + Vector3.UP * 0.62
+    beacon.position = pos + Vector3.UP * 0.08
     beacon.material_override = _mat(tint, 0.35, 0.2, true)
     add_child(beacon)
 
@@ -139,7 +119,7 @@ func _mat(color: Color, metallic: float, roughness: float, emission := false) ->
     if emission:
         mat.emission_enabled = true
         mat.emission = color
-        mat.emission_energy_multiplier = 2.2
+        mat.emission_energy_multiplier = 0.18
     return mat
 
 func is_inside_zone(position: Vector3, team: int) -> bool:

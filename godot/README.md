@@ -1,25 +1,43 @@
 # RM Tactics Lab · Godot 4
 
-This directory is the native Godot 4 vertical slice of RM-simulator. The original C++/Python/browser modes remain available at the repository root.
+This is the native 3D game client. The original C++/Python/browser laboratories are separate tools at the repository root. The playable arena uses a simplified two-unit ruleset, not every rule or dimension of an official competition.
 
-## Run
+## Play
 
-Install Godot 4.3 or later, then run:
+Open `project.godot` in Godot 4.3 or run:
 
-~~~bash
-godot --path godot --editor
-# or
-godot --path godot --headless --script scripts/smoke.gd
-~~~
+```sh
+godot --headless --editor --path godot --import
+godot --path godot
+```
 
-The scene is a 3D tactical field. The red robot is manually controlled with WASD/arrow keys and mouse aim/fire. The blue robot follows the red robot using a small deterministic AI. Hold the left mouse button and drag to orbit the camera; use the wheel to zoom. On touch devices one finger orbits and two fingers pinch-zoom.
+You control the red unit. Hold your home ring to earn points, or win by disabling the opposing unit; on time-out the score decides. The scoreboard reads live HP, score and **remaining** time from the physics game. It is not a replay or presentation mock-up.
 
-## Native engine boundaries
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move | WASD / arrows relative to the camera | Left pad |
+| Fire | Left mouse or Space | Right fire control |
+| Orbit | Right or middle mouse drag; Q / E to step | Drag an open part of the field |
+| Zoom | Mouse wheel | Pinch |
+| Reset view | Home | No dedicated button |
+| Pause | Menu, Escape or P | Menu |
 
-- CharacterBody3D owns robot movement and wall collisions.
-- StaticBody3D owns the field floor, walls and cover.
-- Area3D owns capture zones and projectile hit detection.
-- RMProjectile is a real moving scene node; damage only happens on physics body collision.
-- The HUD observes live nodes and does not replace gameplay with a state/event table.
+Open **Menu → Driving trials** (菜单 → 驾驶试炼) for timed no-combat checkpoint courses, or use **Back to match** to return to the arena. [Driving trials](training/README.md) explains scoring and local records. The race desk can switch between English and Simplified Chinese; this setting is stored locally. The training-mode interface currently uses English. Restarting an active match from the race desk asks for confirmation. The Android project targets landscape and scales the HUD independently of the 3D view.
 
-The P0 slice uses an intentionally small rules subset (two robots, two bases, HP, capture score and a 420-second clock). The next Godot phases will add the official field geometry, garage data resources and the external control API while keeping the same native scene boundaries.
+## What owns gameplay?
+
+* CharacterBody3D owns unit movement, StaticBody3D owns the floor and obstacles, and Area3D handles projectiles and objective overlap.
+* The live game's CameraRig is the only active camera. Team skins are children of actual actors; scene changes and restarts cannot leave phantom robots on the field.
+* The standalone visual showcase is a concept scene, not the player entry point.
+
+## Acceptance
+
+```sh
+python tools/check_godot_probe.py --godot godot --import-only
+python tools/check_godot_probe.py --godot godot --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK
+python tools/check_godot_probe.py --godot godot --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
+python tools/check_godot_probe.py --godot godot --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
+python tools/check_godot_probe.py --godot godot --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK
+```
+
+Headless probes cover logical layout, menu clicks, keyboard and touch routing, scoring, mode transitions and stale actors after reset. They do not prove GPU rendering or physical phone ergonomics. For screenshots on a real display, run the pitwall probe without `--headless` and set `RM_HUD_CAPTURE_DIR` to a writable directory. Use a fresh test user-data directory for diagnostic runs; the language toggle writes a local preference.

@@ -10,6 +10,8 @@ on:
       - 'tools/package_godot_release.py'
       - 'tools/check_godot_probe.py'
       - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
       - '.github/workflows/godot.yml'
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - 'tools/package_godot_release.py'
       - 'tools/check_godot_probe.py'
       - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
 
@@ -149,6 +153,7 @@ jobs:
           set -euo pipefail
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --import-only --timeout 90
           python -m unittest discover -s tests -p test_godot_probe.py
+          python -m unittest discover -s tests -p test_android_launcher.py
 
       - name: Run headless Godot smoke
         shell: bash
@@ -160,6 +165,16 @@ jobs:
             --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK --expect GODOT_SMOKE_OK
           python tools/check_godot_probe.py --godot "$GODOT_BIN" \
             --scene res://scenes/main.tscn --frames 8
+
+      - name: Verify playable controls and driving trials
+        shell: bash
+        env:
+          RM_HEADLESS_SMOKE: "1"
+        run: |
+          set -euo pipefail
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK
 
       # This is a scene lifecycle check, not rendered visual acceptance.
       - name: Instantiate visual showcase headlessly
@@ -201,6 +216,11 @@ jobs:
           test -s "$export_root/rmuc-tactics-lab-godot-linux-x86_64"
           test -s "$export_root/rmuc-tactics-lab-godot-windows-x86_64.exe"
           test -s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk"
+          # apkanalyzer ships next to the sdkmanager already used by this job.
+          analyzer="$(dirname "$(command -v sdkmanager)")/apkanalyzer"
+          test -x "$analyzer"
+          "$analyzer" manifest print "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" > "$RUNNER_TEMP/rm-launcher.xml"
+          python tools/check_android_launcher.py "$RUNNER_TEMP/rm-launcher.xml"
           unzip -tq "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" >/dev/null
           test "$(stat -c %s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk")" -le 104857600
           chmod +x "$export_root/rmuc-tactics-lab-godot-linux-x86_64"
