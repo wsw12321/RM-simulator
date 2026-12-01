@@ -6,6 +6,7 @@ const FieldPaint = preload("res://visual/field_paint.gd")
 const TidePaint := preload("res://visual/tide_lock_paint.gd")
 const Livery = preload("res://garage/livery_profile.gd")
 const ZoneMarks := preload("res://visual/score_zone_marks.gd")
+const Backdrop := preload("res://visual/arena_backdrop.gd")
 
 @onready var arena: Node3D = get_node("../Arena")
 var _field_graphics: Node3D
@@ -33,6 +34,11 @@ func _rebuild_field_graphics() -> void:
 	else:
 		_field_graphics = FieldPaint.new()
 	_field_graphics.name = "FieldGraphics"
+	if DisplayServer.get_name() != "headless":
+		var scenery := Backdrop.new()
+		scenery.map_id = arena.layout.id
+		scenery.field_size = arena.layout.field_size
+		_field_graphics.add_child(scenery)
 	add_child(_field_graphics)
 
 func _on_arena_child(child: Node) -> void:
