@@ -52,6 +52,7 @@ func _run() -> void:
 	await _key(KEY_Q)
 	await _frames(10)
 	_check(base_heading.distance_to(guide.model.heading) > 0.05 and cover == guide.model.cover, "camera key changes arrow, never the fixed map geometry")
+	await _capture("pitwall-compact-orbited")
 	var at := _center(guide.diagram)
 	var yaw_before: float = rig.yaw
 	_touch(9, at, true)
@@ -91,6 +92,9 @@ func _run() -> void:
 	_check(guide.visible and guide.expanded and guide.diagram.heading_text == "视角", "compact Tide Lock displays Chinese heading and starts collapsed again")
 	_check(guide.model.heading.length() > 0.9 and guide.model.units.size() == 2, "reduced motion uses current camera and visible units without independent animation")
 	await _capture("tide-compact-zh")
+	game._finish_match(0, "UI fixture final", &"time_limit")
+	await _frames(4)
+	_check(hud.results_open and not guide.visible and not guide.expanded and guide.model.units.is_empty() and not guide.is_physics_processing(), "final result immediately clears and hides the guide")
 	game.reset_match()
 	await _frames(4)
 	_check(not guide.visible and not guide.expanded and not guide.is_physics_processing() and guide.model.units.is_empty(), "reset removes all live contacts")

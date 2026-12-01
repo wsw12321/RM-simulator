@@ -55,6 +55,8 @@ Tap **Map / 小地图** or press **M** during a live match to open a small, fixe
 
 The guide starts collapsed. It collapses on pause, finish, reset or a new arena, and stops collecting live samples when not open. In wide windows it sits below the game mark; in compact touch layouts it stays in the left safe area, clear of the scoreboard and sticks. If a window is too small for a separate touch area it stays hidden. The plan itself accepts no input, so the normal camera gesture still works through it. There is no separate moving background or reveal animation, and no extra viewport, network access or gameplay prediction.
 
+[See native 640 × 360 English and Chinese touch views, before and after turning, and the default collapsed state](../docs/images/rm-field-guide-640.webp). The headless model and UI probes are registered in CI; the same UI probe can save screenshots on a graphical host with `RM_FIELD_GUIDE_CAPTURES` set to an existing writable directory.
+
 ## Reading the live field
 
 During play the team cards distinguish **Scoring** from **Outside** using a filled or hollow dot and text. The active home-zone brackets use the same Area3D check as actual scoring and turn off when the match is paused. On the first active second, the small live cue says **Match live**; Start is immediate, not a new countdown. When the blue unit actually winds up or a unit loses health, the cue uses a separate symbol and a concrete text label. Blue wind-up takes priority over recent HP feedback.
