@@ -11,6 +11,7 @@ const Materials = preload("res://visual/rmuc_materials.gd")
 @export var callsign := "R-01"
 
 var driven_by_actor := false
+var _last_hp := -1
 var team_color := Materials.RED
 var body_root: Node3D
 var turret_root: Node3D
@@ -185,6 +186,7 @@ func observe_health(actor: Node) -> void:
 	set_health(int(actor.get("hp")), int(actor.get("max_hp")))
 
 func set_health(current: int, maximum: int) -> void:
+	_last_hp = current
 	if health_bar == null:
 		return
 	var ratio := clampf(float(current) / maxf(float(maximum), 1.0), 0.0, 1.0)
