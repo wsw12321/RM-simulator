@@ -1,10 +1,11 @@
 extends PanelContainer
-## Camera and match cue edits are staged independently and only applied after a local save.
+## Camera, match sound and touch placement are staged independently and applied only after local save.
 signal close_requested
 const UI := preload("res://visual/pitwall_ui.gd")
 const TouchScroll := preload("res://ui/touch_scroll.gd")
 const Preferences := preload("res://settings/camera_preferences.gd")
 const MatchAudioDesk := preload("res://settings/match_audio_desk.gd")
+const TouchPreferences := preload("res://settings/touch_layout_preferences.gd")
 
 var game: Node3D
 var camera: Node3D
@@ -28,6 +29,14 @@ var feedback: Label
 var headline: HBoxContainer
 var gamepad_card: PanelContainer
 var gamepad_toggle: Button
+var touch_controls: CanvasLayer
+var touch_chooser: VBoxContainer
+var touch_standard: Button
+var touch_mirrored: Button
+var touch_summary: Label
+var touch_prefs_path := TouchPreferences.FILE_PATH
+var touch_saved := TouchPreferences.defaults()
+var touch_draft := TouchPreferences.defaults()
 var prefs_path := Preferences.FILE_PATH
 var draft: Dictionary = Preferences.defaults()
 var saved: Dictionary = Preferences.defaults()
@@ -94,6 +103,8 @@ func _ready() -> void:
 func bind(owner_node: Node3D) -> void:
 	game = owner_node
 	camera = game.get("camera_rig") as Node3D
+	touch_controls = game.get_node_or_null("TouchControls") as CanvasLayer
+	_read_applied_touch()
 	audio_page.bind(game.get("match_audio") as Node)
 	_sync()
 
@@ -101,11 +112,12 @@ func fit(available: Vector2) -> void:
 	_available = available
 	custom_minimum_size.x = minf(560.0, available.x - 22.0)
 	var audio_selected := active_page == &"audio"
-	var compact_audio := audio_selected and available.y < 420.0
-	# At phone height the tab name already provides the context. Use that
-	# space for the whole mute target rather than a clipped second row.
-	headline.visible = available.y >= 300.0 and not compact_audio
-	var chrome := 178.0 if compact_audio else (226.0 if headline.visible else 190.0)
+	var compact_touch_guide := active_page == &"guide" and _has_touch_screen()
+	var compact_settings := available.y < 420.0 and (audio_selected or compact_touch_guide)
+	# At phone height the selected tab provides context. Use the headline
+	# space for complete setting targets and their role labels.
+	headline.visible = available.y >= 300.0 and not compact_settings
+	var chrome := 178.0 if compact_settings else (226.0 if headline.visible else 190.0)
 	var cap := 288.0 if audio_selected else 365.0
 	scroll.custom_minimum_size.y = clampf(available.y - chrome, 44.0, cap)
 
@@ -114,6 +126,7 @@ func open() -> void:
 		return
 	saved = camera.view_preferences()
 	draft = saved.duplicate()
+	_read_applied_touch()
 	audio_page.discard()
 	feedback_key = ""
 	_show_page(&"camera")
@@ -128,6 +141,7 @@ func discard_and_hide() -> void:
 	hide()
 	audio_page.discard()
 	draft = saved.duplicate()
+	touch_draft = touch_saved.duplicate()
 	feedback_key = ""
 
 func refresh_language() -> void:
@@ -167,13 +181,28 @@ func _build_help() -> void:
 	_help(desktop, "View", "Right or middle drag; Q/E turns. Wheel zooms. Home resets.")
 	_help(desktop, "Pause", "Esc, P or Menu")
 	var touch := _card(help_page, "Touch")
-	_help(touch, "Drive", "Move the left stick.")
-	_help(touch, "Aim / fire", "Move the right stick to aim and fire.")
+	touch_chooser = UI.vbox(7)
+	touch.add_child(touch_chooser)
+	_label(touch_chooser, "Match touch layout", 15, UI.MINT, true)
+	var hands := UI.hbox(7)
+	touch_chooser.add_child(hands)
+	touch_standard = _button(hands, "Standard", func(): _choose_touch(false), "StandardMatchTouch")
+	touch_mirrored = _button(hands, "Left-handed", func(): _choose_touch(true), "LeftHandedMatchTouch")
+	for action in [touch_standard, touch_mirrored]:
+		action.toggle_mode = true
+		action.size_flags_horizontal = SIZE_EXPAND_FILL
+		action.add_theme_stylebox_override("pressed", UI.style(Color("#25443f"), UI.MINT, 9, 6))
+	touch_summary = UI.label("", 14, UI.SOFT)
+	touch_summary.name = "MatchTouchRoles"
+	touch_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	touch_chooser.add_child(touch_summary)
+	_help(touch, "Drive", "Use the movement stick.")
+	_help(touch, "Aim / fire", "Use the Aim + Fire stick.")
 	_help(touch, "View", "Drag the open field; pinch with two fingers to zoom.")
 	_help(touch, "Pause", "Tap Menu.")
 	# Compact devices should see actual touch instructions before scrolling;
 	# all input modes remain available on the same guide page.
-	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
+	if _has_touch_screen():
 		help_page.move_child(touch.get_parent(), 0)
 	var roles := _card(help_page, "Know your team")
 	_label(roles, "RED-01 is your unit. BLUE-01 is the computer opponent.", 15, UI.SOFT)
@@ -271,7 +300,35 @@ func _on_audio_changed() -> void:
 	feedback_key = ""
 	_sync()
 
+func _has_touch_screen() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1"
+
+func _read_applied_touch() -> void:
+	touch_saved = TouchPreferences.defaults()
+	if is_instance_valid(touch_controls):
+		touch_saved.left_handed = touch_controls.is_left_handed()
+	touch_draft = touch_saved.duplicate()
+
+func _choose_touch(left_handed: bool) -> void:
+	touch_draft.left_handed = left_handed
+	feedback_key = ""
+	_sync()
+
+func _apply_touch() -> void:
+	if not is_instance_valid(touch_controls) or touch_saved == touch_draft or not _has_touch_screen():
+		return
+	if TouchPreferences.save(touch_draft, touch_prefs_path) != OK:
+		feedback_key = "Not saved. Current touch layout is unchanged."
+	else:
+		touch_controls.apply_left_handed(touch_draft.left_handed)
+		touch_saved = touch_draft.duplicate()
+		feedback_key = "Saved on this device."
+	_sync()
+
 func _apply() -> void:
+	if active_page == &"guide":
+		_apply_touch()
+		return
 	if active_page == &"audio":
 		if audio_page.dirty():
 			feedback_key = "Saved on this device." if audio_page.save_and_apply() == OK else "Not saved. Current match audio is unchanged."
@@ -299,13 +356,23 @@ func _sync() -> void:
 	var camera_dirty := saved != draft
 	var audio_dirty: bool = audio_page.dirty()
 	var audio_selected := active_page == &"audio"
+	var touch_selected := active_page == &"guide"
+	var touch_dirty := touch_saved != touch_draft
+	var touch_available := is_instance_valid(touch_controls) and _has_touch_screen()
+	touch_chooser.visible = touch_available
+	if touch_available:
+		var mirrored: bool = touch_draft.left_handed
+		touch_standard.set_pressed_no_signal(not mirrored)
+		touch_mirrored.set_pressed_no_signal(mirrored)
+		touch_summary.text = tr("Move right · Aim + Fire left") if mirrored else tr("Move left · Aim + Fire right")
 	speed.text = "%d%%" % draft.sensitivity_percent
 	slower.disabled = draft.sensitivity_percent <= 50
 	faster.disabled = draft.sensitivity_percent >= 200
 	defaults_button.disabled = draft == Preferences.defaults()
-	apply_button.disabled = not (audio_dirty if audio_selected else camera_dirty)
-	apply_button.tooltip_text = tr("Apply match audio") if audio_selected else tr("Apply camera changes")
-	back_button.text = tr("Discard changes") if camera_dirty or audio_dirty else tr("Back")
+	apply_button.disabled = not (audio_dirty if audio_selected else (touch_dirty and touch_available if touch_selected else camera_dirty))
+	var apply_hint := "Apply match audio" if audio_selected else ("Apply match touch layout" if touch_selected else "Apply camera changes")
+	apply_button.tooltip_text = tr(apply_hint)
+	back_button.text = tr("Discard changes") if camera_dirty or audio_dirty or touch_dirty else tr("Back")
 	_toggle_copy(invert_x, "Invert horizontal", draft.invert_x)
 	_toggle_copy(invert_y, "Invert vertical", draft.invert_y)
 	_toggle_copy(motion, "Reduce camera easing", draft.reduced_motion)
@@ -313,9 +380,11 @@ func _sync() -> void:
 	if message.is_empty():
 		if audio_selected and audio_dirty:
 			message = "Match audio changes are not saved yet."
-		elif not audio_selected and camera_dirty:
+		elif touch_selected and touch_dirty:
+			message = "Touch layout changes are not saved yet."
+		elif not audio_selected and not touch_selected and camera_dirty:
 			message = "Camera changes are not saved yet."
-		elif camera_dirty or audio_dirty:
+		elif camera_dirty or audio_dirty or touch_dirty:
 			message = "Another tab has unsaved changes."
 	feedback.text = tr(message) if not message.is_empty() else ""
 	feedback.modulate = UI.MINT if feedback_key.begins_with("Saved") else UI.GOLD

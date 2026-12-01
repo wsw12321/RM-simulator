@@ -49,6 +49,14 @@ XDG_DATA_HOME="$(mktemp -d)" RM_BACKDROP_CAPTURES=/tmp/rm-backdrop-captures \
   --resolution 640x360 --script res://tests/arena_backdrop_render.gd
 ```
 
+## Touch placement
+
+On a touch screen, open **Controls & settings → Input guide → Match touch layout**. Standard keeps movement on the left and aim/fire on the right. Left-handed swaps those two existing pads; the gameplay and camera gestures are unchanged. Make this choice on the Ready or paused desk, then tap **Apply** to save it on this device. **Back** discards unapplied changes. The setting applies to the playable match only, not keyboard, mouse, controllers or Driving Trials.
+
+Both choices use the same lower-corner safe areas. They stay clear of the match menu and the optional field guide. Applying a different placement clears any previous touch contacts; a new gesture is needed after returning to the match.
+
+[Compare native 640 × 360 and wide views plus English and Chinese settings](../docs/images/rm-touch-placement.webp). The raw touch and desk probes also run headlessly in CI. Run the desk probe on a graphical host with `RM_TOUCH_LAYOUT_CAPTURES` set to an existing writable directory to regenerate the views.
+
 ## Field guide
 
 Tap **Map / 小地图** or press **M** during a live match to open a small, fixed-orientation court plan. The arrow shows where the current camera is looking; the red square represents the player, the blue diamond the CPU. The guide shows the existing cover and scoring zones. It only marks live units whose chassis is inside the current camera view and has a clear sampled line of sight; a unit behind cover or outside the view is omitted rather than shown at its previous location.

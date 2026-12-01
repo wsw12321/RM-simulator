@@ -588,3 +588,33 @@ msgstr "未保存，当前音效保持不变。"
 
 msgid "Another tab has unsaved changes."
 msgstr "其他选项卡中有未保存的更改。"
+
+msgid "Match touch layout"
+msgstr "比赛触屏布局"
+
+msgid "Left-handed"
+msgstr "左手布局"
+
+msgid "Move right · Aim + Fire left"
+msgstr "右侧移动 · 左侧瞄准发射"
+
+msgid "Move left · Aim + Fire right"
+msgstr "左侧移动 · 右侧瞄准发射"
+
+msgid "Use the movement stick."
+msgstr "使用移动摇杆。"
+
+msgid "Use the Aim + Fire stick."
+msgstr "使用瞄准发射摇杆。"
+
+msgid "Apply match touch layout"
+msgstr "应用比赛触屏布局"
+
+msgid "Touch layout changes are not saved yet."
+msgstr "触屏布局尚未保存。"
+
+msgid "Not saved. Current touch layout is unchanged."
+msgstr "保存失败。当前触屏布局未更改。"
+
+msgid "Standard"
+msgstr "标准布局"
