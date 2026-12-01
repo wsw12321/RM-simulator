@@ -58,6 +58,12 @@ Quiet cues play at actual match start, when your own scoring-zone state changes 
 
 The five WAVs under `audio/` are original mono PCM synthesized from this project's [waveform score](../tools/generate_match_audio.py), with smooth envelopes and no third-party sounds, voice or samples. There are no additional third-party audio license notices. Run `python tools/generate_match_audio.py --check` to verify the shipped files. A graphical Linux run of `res://tests/match_audio_desk.gd` with `RM_AUDIO_MIX_CHECK=1` samples the native mixer to verify mute and gain; it does not measure physical speakers.
 
+## Unit art
+
+The red pilot unit uses the **Rook** body: wide round shoulders, paired cream strokes and square deck marks. The blue CPU unit uses the **Kite** body: a swept nose, tapered wings and diamond deck marks. The fixed deck symbols remain on the chassis when the sensor head turns. Callsigns and HP remain on-screen. The livery garage and the arena share the same red Rook with Factory, Ivory or Graphite paint; changing paint does not recolor the team signature or alter gameplay.
+
+These are original fictional visual meshes, not physical equipment drawings. The geometry shares two opaque mesh instances per unit (chassis and turning sensor head), grouped by material with no extra live lights or effects. Collision volumes, movement and scoring stay separate. In the same 640 × 360 Godot 4.3 Compatibility/Mesa software-rendered benchmark with arena camera and lighting fixed and HUD hidden, Pitwall Court changed from 410 to 178 reported draw calls and Tide Lock from 427 to 195. Visible primitive counts changed from 16,350 to 8,436 and 16,646 to 8,732 respectively. This is a renderer counter comparison, not an FPS, physical phone or thermal measurement.
+
 ## What owns gameplay?
 
 * CharacterBody3D owns unit movement, StaticBody3D owns the floor and obstacles, and Area3D handles projectiles and objective overlap.
