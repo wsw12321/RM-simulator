@@ -11,7 +11,7 @@ func _ready() -> void:
 	tree_exiting.connect(clear)
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if event.device == InputEvent.DEVICE_ID_EMULATION or not is_visible_in_tree():
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and finger < 0 and get_global_rect().has_point(event.position):
