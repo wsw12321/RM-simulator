@@ -328,6 +328,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P: toggle_pause()
 			KEY_R: recover_driver()
 			KEY_ENTER:
+				# Enter is already the native activation key for a focused control.
+				# A focused CheckButton activates on release; don't start/restart on its press.
+				if get_viewport().gui_get_focus_owner() != null:
+					return
 				if state.phase == State.Phase.READY: start_run()
 				else: restart_run()
 			KEY_ESCAPE: exit_to_match()
