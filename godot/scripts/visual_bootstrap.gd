@@ -32,10 +32,11 @@ func _rebuild_field_graphics() -> void:
 
 func _on_arena_child(child: Node) -> void:
 	if child is CharacterBody3D and child.has_signal("hp_changed"):
-		# child_entered_tree can fire while the child is still constructing.
-		_attach_skin.call_deferred(child)
+		# A second reset can free the actor before the deferred work runs.
+		_attach_skin.call_deferred(child.get_instance_id())
 
-func _attach_skin(actor: Node3D) -> void:
+func _attach_skin(actor_id: int) -> void:
+	var actor := instance_from_id(actor_id) as Node3D
 	if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_inside_tree() or actor.has_node("UnitSkin"):
 		return
 	var skin := RobotSkin.new()
