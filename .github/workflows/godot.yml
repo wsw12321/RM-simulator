@@ -3,7 +3,7 @@ name: Godot desktop and Android
 
 on:
   push:
-    branches: [main, 'work/windows-startup-qa-1201', 'work/windows-template-qa-1201']
+    branches: [main, 'work/windows-startup-qa-1201', 'work/windows-template-qa-1201', 'work/windows-mingw-qa-1201']
     tags: ['v*']
     paths:
       - 'godot/**'
@@ -390,6 +390,91 @@ jobs:
         with:
           name: rm-windows-template-comparison-logs
           path: ${{ runner.temp }}/rm-windows-template-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows_mingw_cross:
+    name: Cross-build pinned Godot 4.3 with POSIX MinGW and no LTO
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work/windows-mingw-qa-1201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and statically verify the experimental archive
+        shell: bash
+        run: bash tools/build_windows_mingw_experiment.sh "$RUNNER_TEMP"
+      - name: Transfer only the experimental ZIP, checksums and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-experimental-mingw-template
+          path: |
+            ${{ runner.temp }}/rm-mingw-experiment/rmuc-tactics-lab-godot-windows-x86_64.zip
+            ${{ runner.temp }}/rm-mingw-experiment/SHA256SUMS.txt
+            ${{ runner.temp }}/rm-mingw-experiment/build-provenance.txt
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep compiler and packaging diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-experimental-mingw-build-logs
+          path: ${{ runner.temp }}/rm-mingw-build-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows_mingw_compare:
+    name: Compare the two same-run Windows x64 packages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work/windows-mingw-qa-1201'
+    needs: [build, windows_mingw_cross]
+    runs-on: windows-2022
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download original template's player artifact from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: rmuc-tactics-lab-godot
+          path: ${{ runner.temp }}/rm-godot-artifacts
+      - name: Download experimental artifact from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: rm-experimental-mingw-template
+          path: ${{ runner.temp }}/rm-mingw-artifacts
+      - name: Verify the commit and compare clean-profile executable runs
+        shell: pwsh
+        run: |
+          $official = Join-Path $env:RUNNER_TEMP 'rm-godot-artifacts'
+          $experimental = Join-Path $env:RUNNER_TEMP 'rm-mingw-artifacts'
+          $archive = 'rmuc-tactics-lab-godot-windows-x86_64.zip'
+          $logs = Join-Path $env:RUNNER_TEMP 'rm-windows-mingw-compare-logs'
+          $provenance = Join-Path $experimental 'build-provenance.txt'
+          $lines = @(Get-Content -LiteralPath $provenance)
+          if ($lines -notcontains "game_commit=$env:GITHUB_SHA") { throw 'Experimental package came from a different checkout' }
+          if ($lines -notcontains 'engine_source=77dcf97d82cbfe4e4615475fa52ca03da645dbd8') { throw 'Experimental engine source did not match official 4.3' }
+          $lines | ForEach-Object { Write-Host $_ }
+          python tools/trace_windows_game_export.py official-before (Join-Path $official $archive) (Join-Path $official 'SHA256SUMS.txt') --logs $logs --observe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/trace_windows_game_export.py mingw-nolto (Join-Path $experimental $archive) (Join-Path $experimental 'SHA256SUMS.txt') --logs $logs --repeat 2
+      - name: Preserve both sets of Windows process and engine logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-experimental-mingw-windows-logs
+          path: ${{ runner.temp }}/rm-windows-mingw-compare-logs
           if-no-files-found: ignore
           retention-days: 7
 

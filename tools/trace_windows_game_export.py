@@ -37,7 +37,7 @@ def file_error_log(directory: Path, label: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("template", choices=["official-before", "official-after", "msvc-nolto"])
+    parser.add_argument("template", choices=["official-before", "official-after", "msvc-nolto", "mingw-nolto"])
     parser.add_argument("archive", type=Path)
     parser.add_argument("checksums", type=Path)
     parser.add_argument("--logs", type=Path, required=True)
