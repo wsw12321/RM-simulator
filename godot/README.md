@@ -32,6 +32,23 @@ The driver briefing opens on **01 Pitwall Court**, the original continuous centr
 
 Picking a field does not start the clock or change Practice / Standard. The choice is locked during a live or paused round. Restart keeps the chosen field for the next round; returning from another scene or relaunching starts on Pitwall Court. Use the mouse, a focused button with Enter or a touch tap; narrow landscape layouts can scroll the briefing to the two buttons.
 
+## Arena surroundings
+
+Pitwall Court sits over a stepped training yard with low service decks. Tide Lock retains its still water and adds recessed quays, pier platforms and small permanent wake lines. These are original, static decorative shapes, not new playing surfaces or clues about where to drive. Every new vertex is below the playable plane. No scenery collider, local light, cast shadow, animated shader, external texture or post-processing was added. Camera controls, cover and objectives are unchanged.
+
+[See both maps before and after at the same 640 × 360 camera, plus vertical and driven/orbited views](../docs/images/rm-arena-backdrop-compare.webp).
+
+In the Godot 4.3 Compatibility/Mesa test, toggling just the new batch at the same settled pose added one visible draw call in every sample. At the stock Ready view, Pitwall changed from 178 to 179 calls (8,436 to 9,176 visible primitives) and Tide Lock from 195 to 196 (8,732 to 9,396). Across the Ready, driven and orbited, and diagnostic direct top-down poses, 729 sampled pixels around actual units, cover, lanes and goals did not change. This measures render counters and sampled visibility, not phone FPS, battery or thermals. The vertical pose is a test fixture, not a change to the player's camera limits.
+
+To rerun the graphical probe in an isolated profile on Linux:
+
+```sh
+mkdir -p /tmp/rm-backdrop-captures
+XDG_DATA_HOME="$(mktemp -d)" RM_BACKDROP_CAPTURES=/tmp/rm-backdrop-captures \
+  godot --path godot --rendering-method gl_compatibility --audio-driver Dummy \
+  --resolution 640x360 --script res://tests/arena_backdrop_render.gd
+```
+
 ## Reading the live field
 
 During play the team cards distinguish **Scoring** from **Outside** using a filled or hollow dot and text. The active home-zone brackets use the same Area3D check as actual scoring and turn off when the match is paused. On the first active second, the small live cue says **Match live**; Start is immediate, not a new countdown. When the blue unit actually winds up or a unit loses health, the cue uses a separate symbol and a concrete text label. Blue wind-up takes priority over recent HP feedback.
