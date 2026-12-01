@@ -101,7 +101,12 @@ func _run() -> void:
 	# Godot itself logs ConfigFile parse errors. Capture the deliberate malformed
 	# fixture in a child engine, not by disabling global error reporting.
 	var child_output: Array = []
-	var args_for_child := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/camera_preferences.gd", "--", "--malformed-fixture", ProjectSettings.globalize_path(path)])
+	var args_for_child := PackedStringArray(["--headless"])
+	# Editor runs use a project directory. A standalone template rediscovers
+	# its embedded PCK automatically and has no external res:// directory.
+	if OS.has_feature("editor"):
+		args_for_child.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	args_for_child.append_array(["--script", "res://tests/camera_preferences.gd", "--", "--malformed-fixture", ProjectSettings.globalize_path(path)])
 	var child_exit := OS.execute(OS.get_executable_path(), args_for_child, child_output, true)
 	var child_log := "\n".join(child_output)
 	_check(child_exit == 0 and child_log.contains("CAMERA_PREFERENCES_MALFORMED_OK"), "malformed read/save checks pass in isolated engine")
