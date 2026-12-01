@@ -191,6 +191,9 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/navigation.gd --expect GODOT_NAVIGATION_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/arena_layouts.gd --expect GODOT_ARENA_LAYOUTS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/arena_picker.gd --expect GODOT_ARENA_PICKER_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/camera_preferences.gd --expect GODOT_CAMERA_PREFERENCES_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/control_desk.gd --expect GODOT_CONTROL_DESK_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/gamepad.gd --expect GODOT_GAMEPAD_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK --fixed-fps 60
 

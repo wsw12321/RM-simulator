@@ -32,6 +32,12 @@ The driver briefing opens on **01 Pitwall Court**, the original continuous centr
 
 Picking a field does not start the clock or change Practice / Standard. The choice is locked during a live or paused round. Restart keeps the chosen field for the next round; returning from another scene or relaunching starts on Pitwall Court. Use the mouse, a focused button with Enter or a touch tap; narrow landscape layouts can scroll the briefing to the two buttons.
 
+## Controls and camera
+
+Open **Controls & camera / 操作与镜头** in the briefing or paused menu. Camera settings let you adjust look speed in 25% steps, reverse either orbit direction, or reduce camera easing. Apply saves the settings locally without changing zoom controls or gameplay speed. Back or Escape discards un-applied edits and returns to the menu, not to live play. Restore camera defaults also requires Apply. The original settings remain the default, and these settings affect the arena camera, not the separate driving-trials scene.
+
+Input guide shows mouse/keyboard and touch separately. The scoreboard labels the player and computer opponent in text. On desktop, the guide also has an optional controller toggle, off by default and reset when you leave the arena scene. A standard left stick drives, right stick orbits, and D-pad/A/B navigate menus. Start pauses or resumes; it does not start a ready match by itself. Firing still uses mouse or Space. Raw joypad routing is tested in Godot; physical controller models have not been individually validated.
+
 ## What owns gameplay?
 
 * CharacterBody3D owns unit movement, StaticBody3D owns the floor and obstacles, and Area3D handles projectiles and objective overlap.

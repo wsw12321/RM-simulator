@@ -3,6 +3,7 @@ extends CanvasLayer
 const UI = preload("res://visual/pitwall_ui.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const ArenaPicker := preload("res://visual/arena_picker.gd")
+const ControlDesk := preload("res://settings/control_desk.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -14,6 +15,9 @@ var frame: MarginContainer
 var brand: PanelContainer
 var field_index: Label
 var arena_picker: ArenaPicker
+var control_desk: ControlDesk
+var control_desk_button: Button
+var control_desk_open := false
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -74,6 +78,7 @@ func _ready() -> void:
 
 func bind_game(owner_node: Node3D) -> void:
 	game = owner_node
+	control_desk.bind(game)
 	if game.has_method("arena_choices"):
 		arena_picker.set_choices(game.arena_choices())
 		game.arena.layout_changed.connect(_update_arena_previews)
@@ -155,6 +160,10 @@ func _team(parent: Control, team: int, color: Color) -> void:
 	var condition := UI.label("", 13, UI.SOFT)
 	column.add_child(condition)
 	conditions.append(condition)
+	var role := UI.label("", 12, UI.SOFT, true)
+	role.name = "TeamRole"
+	column.add_child(role)
+	_translated.append([role, "YOU" if team == 0 else "CPU", "玩家" if team == 0 else "电脑"])
 
 func _spacer(parent: Control) -> void:
 	var spacer := Control.new()
@@ -220,6 +229,10 @@ func _build_menu() -> void:
 	arena_picker = ArenaPicker.new()
 	box.add_child(arena_picker)
 	arena_picker.requested.connect(_select_arena)
+	control_desk_button = UI.button("", _open_control_desk)
+	control_desk_button.name = "OpenControlDesk"
+	_translated.append([control_desk_button, "Controls & camera", "操作与镜头"])
+	box.add_child(control_desk_button)
 	restart = UI.button("", _request_restart)
 	restart.name = "Restart"
 	box.add_child(restart)
@@ -238,6 +251,9 @@ func _build_menu() -> void:
 	guide = UI.label("", 15, UI.SOFT)
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(guide)
+	control_desk = ControlDesk.new()
+	center.add_child(control_desk)
+	control_desk.close_requested.connect(_close_control_desk)
 	shade.hide()
 
 func _pace_button(is_practice: bool) -> Button:
@@ -273,6 +289,7 @@ func _layout() -> void:
 	root.scale = Vector2.ONE * factor
 	root.size = logical / factor
 	var s := root.size
+	control_desk.fit(s)
 	var gutter := 10 if compact else 24
 	frame.add_theme_constant_override("margin_left", gutter)
 	frame.add_theme_constant_override("margin_right", gutter)
@@ -304,6 +321,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func toggle_menu() -> void:
 	if not is_instance_valid(game):
+		return
+	if control_desk_open:
+		_close_control_desk()
 		return
 	if shade.visible:
 		if restarting:
@@ -337,6 +357,39 @@ func _close_menu() -> void:
 		current.release_focus()
 	game.call("set_running", true)
 	refresh()
+
+func _open_control_desk() -> void:
+	if not is_instance_valid(game) or not shade.visible or game.running or restarting:
+		return
+	control_desk_open = true
+	menu.hide()
+	center.anchor_left = 0.0
+	game.clear_virtual_input()
+	game.camera_rig.cancel_gesture()
+	_clear_optional_controller()
+	control_desk.open()
+
+func _close_control_desk(restore_focus: bool = true) -> void:
+	if not control_desk_open:
+		return
+	control_desk_open = false
+	control_desk.discard_and_hide()
+	_clear_optional_controller()
+	menu.show()
+	_update_menu()
+	if restore_focus:
+		_focus_control_desk_button.call_deferred()
+
+func _focus_control_desk_button() -> void:
+	if control_desk_button.is_visible_in_tree() and not control_desk_open:
+		control_desk_button.grab_focus()
+
+func _clear_optional_controller() -> void:
+	if is_instance_valid(game) and game.has_method("clear_gamepad_input"):
+		game.clear_gamepad_input()
+
+func gamepad_cancel() -> void:
+	toggle_menu()
 
 func _request_restart() -> void:
 	if restarting:
@@ -399,6 +452,7 @@ func _apply_language() -> void:
 		entry[0].text = _t(entry[1], entry[2])
 	language.text = "Language  /  简体中文" if english else "界面语言  /  English"
 	arena_picker.refresh_language()
+	control_desk.refresh_language()
 	_update_menu()
 
 func _ready_to_start() -> bool:
@@ -415,7 +469,7 @@ func _update_menu() -> void:
 	section_label.text = _t("PITWALL   /   DRIVER BRIEF", "PITWALL   /   赛前简报") if ready_now else _t("PITWALL   /   FIELD CONTROL", "PITWALL   /   赛场控制")
 	shade.color = Color("#07111b60") if ready_now else Color("#0b141dcf")
 	# Keep the player's red starting bay visible next to its briefing.
-	center.anchor_left = 0.45 if ready_now and root.size.x >= 940 else 0.0
+	center.anchor_left = 0.45 if ready_now and root.size.x >= 940 and not control_desk_open else 0.0
 	heading.text = _t("Restart the match?", "重新开始比赛？") if restarting else _t("Race desk", "赛场控制台")
 	meta.text = _t("Your current score will reset.", "当前比分将清零。") if restarting else _t("Match paused. The field is on hold.", "比赛已暂停，可继续比赛或切换模式。")
 	if ready_now:
@@ -449,6 +503,7 @@ func _update_menu() -> void:
 	trials.visible = not restarting and ResourceLoader.exists(TRIALS)
 	garage.visible = not restarting and (ready_now or ended)
 	language.visible = not restarting
+	control_desk_button.visible = not restarting
 	guide.visible = not restarting
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
 		guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
@@ -498,7 +553,8 @@ func refresh() -> void:
 		_open_menu()
 	if not ended:
 		if game.get("running") and shade.visible:
-			# External resume or keyboard restart can bypass the desk button.
+			# External resume discards any draft before leaving the desk.
+			_close_control_desk(false)
 			shade.hide()
 			controls.show()
 			var focus := get_viewport().gui_get_focus_owner()
