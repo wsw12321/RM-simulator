@@ -18,7 +18,6 @@ var turret_root: Node3D
 var signal_core: MeshInstance3D
 var muzzle: MeshInstance3D
 var health_bar: Label3D
-var hit_flash := 0.0
 var motion_time := 0.0
 
 func _ready() -> void:
@@ -170,30 +169,21 @@ func build_robot() -> void:
 func _process(delta: float) -> void:
 	if not body_root:
 		return
-	motion_time += delta
 	if driven_by_actor:
 		var actor := get_parent()
 		var turret := actor.get("turret_mesh") as Node3D
 		if is_instance_valid(turret):
 			turret_root.rotation.y = turret.rotation.y
+		# Live play uses steady health cues: no cosmetic body jumps or blinking.
+		return
+	motion_time += delta
 	if signal_core:
 		signal_core.scale = Vector3.ONE * (1.0 + sin(motion_time * 4.0) * 0.12)
 	if muzzle:
 		muzzle.scale = Vector3.ONE * (1.0 + sin(motion_time * 7.0) * 0.05)
-	if hit_flash > 0.0:
-		hit_flash = maxf(0.0, hit_flash - delta)
-		body_root.scale = Vector3.ONE * (1.0 + hit_flash * 2.0)
-	else:
-		body_root.scale = Vector3.ONE
-
-func flash_hit() -> void:
-	hit_flash = 0.22
 
 func observe_health(actor: Node) -> void:
-	var current := int(actor.get("hp"))
-	if _last_hp >= 0 and current < _last_hp:
-		flash_hit()
-	set_health(current, int(actor.get("max_hp")))
+	set_health(int(actor.get("hp")), int(actor.get("max_hp")))
 
 func set_health(current: int, maximum: int) -> void:
 	_last_hp = current

@@ -32,6 +32,12 @@ The driver briefing opens on **01 Pitwall Court**, the original continuous centr
 
 Picking a field does not start the clock or change Practice / Standard. The choice is locked during a live or paused round. Restart keeps the chosen field for the next round; returning from another scene or relaunching starts on Pitwall Court. Use the mouse, a focused button with Enter or a touch tap; narrow landscape layouts can scroll the briefing to the two buttons.
 
+## Reading the live field
+
+During play the team cards distinguish **Scoring** from **Outside** using a filled or hollow dot and text. The active home-zone brackets use the same Area3D check as actual scoring and turn off when the match is paused. On the first active second, the small live cue says **Match live**; Start is immediate, not a new countdown. When the blue unit actually winds up or a unit loses health, the cue uses a separate symbol and a concrete text label. Blue wind-up takes priority over recent HP feedback.
+
+These cues do not shake, flash, change the speed of play or alter the camera easing preference. The live robot's visible body stays the same size when hit. The field brackets use two shared mesh instances and no post-processing; the scene does not collect or send analytics. To test the brighter scene at 640 × 360 on a graphical Linux session, run `res://tests/match_cue_ui.gd` without `--headless`. The probe samples the painted contrast on both arenas and optionally captures images via `RM_CUE_CAPTURES`.
+
 ## Match result
 
 The arena opens a native result when the round ends. The result names the winner or draw and shows elapsed game time, final scores and each unit's actual final HP. A time-limit win uses the higher score; equal scores at the time limit are a draw. A disabled unit decides the result regardless of the scores shown. Elapsed time is not the scoreboard's remaining clock.

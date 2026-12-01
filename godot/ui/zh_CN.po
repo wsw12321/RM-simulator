@@ -534,3 +534,21 @@ msgstr "准备再赛"
 
 msgid "Return to the briefing. The next match stays stopped until you start it."
 msgstr "返回赛前简报；手动开始前不会计时。"
+
+msgid "Scoring"
+msgstr "计分中"
+
+msgid "Outside"
+msgstr "区外"
+
+msgid "Inactive"
+msgstr "已停用"
+
+msgid "Match live"
+msgstr "比赛开始"
+
+msgid "Blue winding up"
+msgstr "蓝方准备出手"
+
+msgid "%s  /  %d HP remaining"
+msgstr "%s  /  剩余耐久 %d"
