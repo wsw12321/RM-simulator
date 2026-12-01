@@ -83,10 +83,17 @@ func _run() -> void:
 	_check(hud.scroll.get_v_scroll_bar().visible and pick.visible, "compact ready menu can scroll instead of clipping the choice")
 	var scroller: Rect2 = hud.scroll.get_global_rect()
 	var swipe := Vector2(scroller.get_center().x, scroller.end.y - 10.0)
+	# Font fallback and UI scale can line-wrap the introduction differently
+	# in editor and export. Aim the gesture at the real target, within this
+	# viewport, not a desktop-specific magic displacement.
+	var reveal_to := maxf(first.get_global_rect().end.y, tide.get_global_rect().end.y)
+	var drag_distance := clampf(ceilf(reveal_to - scroller.end.y + 18.0), 26.0, scroller.size.y - 20.0)
+	var displacement := Vector2(0, -drag_distance)
+	var old_scroll: int = hud.scroll.scroll_vertical
 	await _finger(6, swipe, true)
-	await _drag(6, swipe - Vector2(0, 210), Vector2(0, -210))
-	await _finger(6, swipe - Vector2(0, 210), false)
-	_check(hud.scroll.scroll_vertical >= 130 and game.arena_id == &"tide_lock", "real compact swipe reveals arenas without switching")
+	await _drag(6, swipe + displacement, displacement)
+	await _finger(6, swipe + displacement, false)
+	_check(hud.scroll.scroll_vertical > old_scroll and game.arena_id == &"tide_lock", "real compact swipe reveals arenas without switching")
 	_check(scroller.encloses(first.get_global_rect()) and scroller.encloses(tide.get_global_rect()), "both compact touch targets are fully visible after swipe")
 	_check(first.size.y >= 48 and tide.size.y >= 48 and first.size.x >= 80 and tide.size.x >= 80, "both choices retain large touch targets")
 	await _capture("tide-compact-cn")
