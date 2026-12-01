@@ -27,6 +27,7 @@ func _run() -> void:
     game = load("res://scenes/main.tscn").instantiate()
     root.add_child(game)
     await _frames(3)
+    game.start_match()
     var arena: Node3D = game.get_node("Arena")
     var camera: Node3D = game.get_node("CameraRig")
     var red: CharacterBody3D = game.robots[0]
@@ -111,7 +112,8 @@ func _run() -> void:
 
     game.reset_match()
     _check(game.robots.size() == 2 and game.projectiles.is_empty(), "reset replaces actors and removes projectiles")
-    _check(game.running and not game.match_finished and game.elapsed == 0.0, "reset restores a fresh round")
+    _check(not game.running and not game.match_started and not game.match_finished and game.elapsed == 0.0, "reset restores a ready round without unsolicited combat")
+    game.start_match()
     _check(game.get_node("TouchControls").get_child_count() == 2, "reset does not duplicate touch controls")
     game.set_physics_process(false)
     red = game.robots[0]
@@ -155,7 +157,8 @@ func _run() -> void:
     game.set_running(true)
     _check(not game.running, "finished rounds cannot accidentally resume")
     game.reset_match()
-    _check(game.running and game.winner_team == -1 and game.score == [0, 0], "restart clears winner and scores")
+    _check(not game.running and game.winner_team == -1 and game.score == [0, 0], "restart clears winner and scores")
+    game.start_match()
     await _test_touch_routing()
     game.free()
     await process_frame
