@@ -186,6 +186,8 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/tutorial_smoke.gd --expect DRIVING_TUTORIAL_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_smoke.gd --expect DRIVING_DEBRIEF_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_ui.gd --expect DRIVING_DEBRIEF_UI_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/navigation.gd --expect GODOT_NAVIGATION_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK --fixed-fps 60

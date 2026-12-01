@@ -33,10 +33,10 @@ func load_records() -> void:
 		if not gate_counts.has(section):
 			continue
 		var value: Variant = cfg.get_value(section, "best_seconds", -1.0)
-		if not (value is float or value is int) or not is_finite(float(value)) or float(value) <= 0.0 or float(value) > MAX_RECORD_SECONDS:
+		if not (value is float or value is int) or not qualifies(float(value)):
 			continue
 		var seconds := float(value)
-		var splits := _validated_splits(section, cfg.get_value(section, "split_seconds", PackedFloat64Array()), seconds)
+		var splits := validated_splits(cfg.get_value(section, "split_seconds", PackedFloat64Array()), gate_counts[section], seconds)
 		var samples := PackedFloat32Array()
 		var version: Variant = cfg.get_value(section, "sample_version", 0)
 		var sample_rate: Variant = cfg.get_value(section, "sample_rate_hz", 0)
@@ -62,15 +62,15 @@ func set_ghost_enabled(enabled: bool) -> bool:
 	return true
 
 func consider(course_id: String, seconds: float, raw_splits: Variant = null, raw_samples: Variant = null) -> Dictionary:
-	if not gate_counts.has(course_id) or not is_finite(seconds) or seconds <= 0.0 or seconds > MAX_RECORD_SECONDS:
+	if not gate_counts.has(course_id) or not qualifies(seconds):
 		return {"improved": false, "saved": false}
 	var previous := best(course_id)
-	if previous > 0.0 and seconds >= previous:
+	if previous > 0.0 and score_ms(seconds) >= score_ms(previous):
 		return {"improved": false, "saved": true}
 	var staged := records.duplicate(true)
 	staged[course_id] = {
 		"seconds": seconds,
-		"splits": _validated_splits(course_id, raw_splits, seconds),
+		"splits": validated_splits(raw_splits, gate_counts[course_id], seconds),
 		"samples": GhostPath.validated(raw_samples, seconds),
 	}
 	if not _write(staged, ghost_enabled):
@@ -78,10 +78,18 @@ func consider(course_id: String, seconds: float, raw_splits: Variant = null, raw
 	records = staged
 	return {"improved": true, "saved": true}
 
-func _validated_splits(course_id: String, raw: Variant, seconds: float) -> PackedFloat64Array:
+static func qualifies(seconds: float) -> bool:
+	return is_finite(seconds) and seconds > 0.0 and seconds <= MAX_RECORD_SECONDS
+
+static func score_ms(seconds: float) -> int:
+	# Fixed-step addition and config round trips can differ at sub-nanosecond
+	# precision. Rank to the same resolution as the debrief; keep raw ghost times.
+	return roundi(seconds * 1000.0)
+
+static func validated_splits(raw: Variant, gate_count: int, seconds: float) -> PackedFloat64Array:
 	if not raw is PackedFloat64Array and not raw is Array:
 		return PackedFloat64Array()
-	if raw.size() != int(gate_counts[course_id]):
+	if raw.size() != gate_count:
 		return PackedFloat64Array()
 	var result := PackedFloat64Array()
 	var previous := 0.0

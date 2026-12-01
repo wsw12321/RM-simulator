@@ -231,3 +231,108 @@ msgstr "上一条"
 
 msgid "Next course"
 msgstr "下一条"
+
+msgid "Run debrief"
+msgstr "赛后复盘"
+
+msgid "Review run"
+msgstr "查看复盘"
+
+msgid "Close report"
+msgstr "关闭复盘"
+
+msgid "Run again"
+msgstr "再跑一轮"
+
+msgid "Return to the course without starting another run."
+msgstr "返回赛道，不开始新一轮。"
+
+msgid "Reset the course and begin a new countdown."
+msgstr "重置赛道并开始新一轮倒计时。"
+
+msgid "%d.%03d s"
+msgstr "%d.%03d 秒"
+
+msgid "Official time"
+msgstr "最终成绩"
+
+msgid "Drive %s  +  penalties %s"
+msgstr "驾驶 %s  +  罚时 %s"
+
+msgid "No penalties."
+msgstr "本轮没有罚时。"
+
+msgid "Contacts: %d (+%s)  ·  Recoveries: %d (+%s)"
+msgstr "碰撞 %d 次 (+%s)  ·  复位 %d 次 (+%s)"
+
+msgid "Medal targets"
+msgstr "奖牌门槛"
+
+msgid "Gold ≤ %s  ·  Silver ≤ %s"
+msgstr "金牌 ≤ %s  ·  银牌 ≤ %s"
+
+msgid "Gold target met. %s under the limit."
+msgstr "达到金牌门槛，快了 %s。"
+
+msgid "Gold target matched exactly."
+msgstr "恰好达到金牌门槛。"
+
+msgid "%s over the %s target."
+msgstr "慢了 %s，未达到%s门槛。"
+
+msgid "Personal best"
+msgstr "个人纪录"
+
+msgid "Before this run: %s"
+msgstr "本轮开始前：%s"
+
+msgid "First recorded time on this course."
+msgstr "这是这条赛道的首个成绩。"
+
+msgid "%s faster than your previous best."
+msgstr "比原个人纪录快 %s。"
+
+msgid "Matched your previous best."
+msgstr "追平原个人纪录。"
+
+msgid "%s slower than your previous best."
+msgstr "比原个人纪录慢 %s。"
+
+msgid "This run did not qualify for a record."
+msgstr "本轮未计入个人纪录。"
+
+msgid "No previous best. This time could not be saved."
+msgstr "没有历史纪录，本轮成绩未能保存。"
+
+msgid "New best not saved. Your previous record is unchanged."
+msgstr "新纪录未能保存，原纪录未改动。"
+
+msgid "Checkpoint splits"
+msgstr "检查点用时"
+
+msgid "Cumulative times include penalties already incurred."
+msgstr "用时从起点累计，含抵达该点前的罚时。"
+
+msgid "No earlier checkpoint times for this course."
+msgstr "这条赛道没有可对照的历史检查点用时。"
+
+msgid "Gate"
+msgstr "点位"
+
+msgid "This run"
+msgstr "本轮"
+
+msgid "Prior best"
+msgstr "原纪录"
+
+msgid "Difference"
+msgstr "时间差"
+
+msgid "Tied"
+msgstr "持平"
+
+msgid "%s ahead"
+msgstr "快 %s"
+
+msgid "%s behind"
+msgstr "慢 %s"

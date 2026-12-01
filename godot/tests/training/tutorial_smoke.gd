@@ -5,6 +5,7 @@ const State := preload("res://training/trial_state.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
 const Language := preload("res://ui/interface_language.gd")
 var checks := 0
+var debrief_notifications := 0
 var failures := 0
 var path := "user://trial-tutorial-test-%d.cfg" % OS.get_process_id()
 var settings := "user://trial-tutorial-language-%d.cfg" % OS.get_process_id()
@@ -33,6 +34,7 @@ func _run() -> void:
 	game.record_file = path
 	root.add_child(game)
 	current_scene = game
+	game.finish_report_changed.connect(func(): debrief_notifications += 1)
 	await process_frame
 	game.select_course(2)
 	await process_frame
@@ -107,6 +109,7 @@ func _run() -> void:
 	await process_frame
 	check(game.lesson.step == Lesson.Step.DONE and game.state.phase == State.Phase.FINISHED, "lesson reaches a cooperative completion state")
 	check(game.state.total() == 0.0 and game.capture.samples.is_empty(), "lesson never runs timer or ghost capture")
+	check(game.finish_report.is_empty() and debrief_notifications == 0, "lesson completion never creates or publishes a debrief")
 	check(FileAccess.get_file_as_bytes(path) == before, "completing lesson leaves personal scores and settings byte-identical")
 	await _capture("tutorial-cn-complete")
 	await _tap_native(game.hud.tutorial_button)
