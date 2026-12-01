@@ -2,11 +2,14 @@ extends CanvasLayer
 
 ## Touch-only twin sticks. The controls consume only their own two input regions.
 ## Each pointer keeps its owner until released, including outside its original rect.
+const LayoutPreferences := preload("res://settings/touch_layout_preferences.gd")
+
 var game: Node3D
 var move_stick: VirtualStick
 var aim_stick: VirtualStick
 var enabled_on_device := false
 var _was_available := false
+var _left_handed := false
 
 class VirtualStick extends Control:
     const Language := preload("res://ui/interface_language.gd")
@@ -36,7 +39,7 @@ class VirtualStick extends Control:
         draw_string(font, Vector2(center.x - text_size.x * 0.5, size.y - 1), localized, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 
     func _gui_input(event: InputEvent) -> void:
-        if event is InputEventScreenTouch and event.pressed and pointer < 0:
+        if event is InputEventScreenTouch and event.pressed and not event.canceled and pointer < 0:
             pointer = event.index
             _set_pointer(event.position)
             accept_event()
@@ -48,7 +51,7 @@ class VirtualStick extends Control:
     func _input(event: InputEvent) -> void:
         if not is_visible_in_tree():
             return
-        if event is InputEventScreenTouch and event.index == pointer and not event.pressed:
+        if event is InputEventScreenTouch and event.index == pointer and (not event.pressed or event.canceled):
             release()
             get_viewport().set_input_as_handled()
         elif event is InputEventScreenDrag and event.index == pointer:
@@ -77,6 +80,7 @@ class VirtualStick extends Control:
 
 func _ready() -> void:
     layer = 8
+    _left_handed = LayoutPreferences.read().left_handed
     enabled_on_device = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1"
     move_stick = VirtualStick.new()
     move_stick.caption = "MOVE"
@@ -88,11 +92,26 @@ func _ready() -> void:
     move_stick.changed.connect(_move_changed)
     aim_stick.changed.connect(_aim_changed)
     get_viewport().size_changed.connect(_layout)
+    tree_exiting.connect(release_all)
     _layout()
-    visible = enabled_on_device
+    visible = false
 
 func bind_game(owner: Node3D) -> void:
     game = owner
+
+func is_left_handed() -> bool:
+    return _left_handed
+
+func apply_left_handed(value: bool) -> void:
+    if value == _left_handed:
+        return
+    _left_handed = value
+    if is_node_ready():
+        _layout()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+        release_all()
 
 func _layout() -> void:
     release_all()
@@ -100,8 +119,11 @@ func _layout() -> void:
     var extent := clampf(minf(viewport_size.x * 0.22, viewport_size.y * 0.33), 150.0, 220.0)
     move_stick.size = Vector2.ONE * extent
     aim_stick.size = Vector2.ONE * extent
-    move_stick.position = Vector2(20.0, viewport_size.y - extent - 22.0)
-    aim_stick.position = Vector2(viewport_size.x - extent - 20.0, viewport_size.y - extent - 22.0)
+    var left := Vector2(20.0, viewport_size.y - extent - 22.0)
+    var right := Vector2(viewport_size.x - extent - 20.0, left.y)
+    # Switch placement, never the actions, logical axes, or stick identity.
+    move_stick.position = right if _left_handed else left
+    aim_stick.position = left if _left_handed else right
 
 func _process(_delta: float) -> void:
     var available := enabled_on_device and is_instance_valid(game) and bool(game.get("running")) and not bool(game.get("match_finished"))
@@ -134,3 +156,5 @@ func release_all() -> void:
         move_stick.release()
     if is_instance_valid(aim_stick):
         aim_stick.release()
+    if is_instance_valid(game):
+        game.call("clear_virtual_input")

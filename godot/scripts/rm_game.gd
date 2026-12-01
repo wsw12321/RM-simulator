@@ -73,11 +73,11 @@ func _ready() -> void:
     match_audio.name = "MatchAudio"
     add_child(match_audio)
     match_audio.bind(self)
-    hud.call("bind_game", self)
     var controls := TouchControls.new()
     controls.name = "TouchControls"
     add_child(controls)
     controls.bind_game(self)
+    hud.call("bind_game", self)
 
 func _rebuild_navigation() -> void:
     if is_instance_valid(navigation):
