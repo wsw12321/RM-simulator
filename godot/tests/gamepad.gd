@@ -3,6 +3,8 @@ extends SceneTree
 const Main := preload("res://scenes/main.tscn")
 const PRIMARY := 5
 const SECONDARY := 6
+# Godot 4.3's untouched built-in directional events target device zero.
+const NATIVE := 0
 var checks := 0
 var failures := 0
 var focus_moves := 0
@@ -28,11 +30,16 @@ func _run() -> void:
 	var red: CharacterBody3D = game.robots[0]
 	_check(not game.gamepad_enabled and game.get_match_phase() == &"ready", "new game is opted out and inactive")
 	game.hud.practice.grab_focus()
-	var first_focus := root.gui_get_focus_owner()
-	await _tap(PRIMARY, JOY_BUTTON_DPAD_RIGHT)
-	await _tap(PRIMARY, JOY_BUTTON_A)
-	await _tap(PRIMARY, JOY_BUTTON_START)
-	_check(root.gui_get_focus_owner() == first_focus and not game.match_started, "disabled pad neither navigates nor starts")
+	var built_in_moves := focus_moves
+	await _tap(NATIVE, JOY_BUTTON_DPAD_RIGHT)
+	_check(root.gui_get_focus_owner() == game.hud.standard and focus_moves == built_in_moves + 1, "opt-out preserves Godot's native single D-pad focus move in Ready")
+	_axis(NATIVE, JOY_AXIS_LEFT_X, -0.9)
+	await _frames(3)
+	_axis(NATIVE, JOY_AXIS_LEFT_X, 0)
+	_check(root.gui_get_focus_owner() == game.hud.practice, "opt-out also preserves Godot's built-in Ready stick focus")
+	await _tap(NATIVE, JOY_BUTTON_A)
+	await _tap(NATIVE, JOY_BUTTON_START)
+	_check(game.practice_mode and not game.match_started and game.elapsed == 0.0, "opt-out does not add A or Start actions")
 	game.set_gamepad_enabled(true)
 	_connection(PRIMARY, true)
 	_connection(SECONDARY, true)
@@ -145,6 +152,27 @@ func _run() -> void:
 	await _frames(12)
 	Input.action_release(&"move_forward")
 	_check(not game.gamepad_enabled and pad.movement().is_zero_approx() and red.global_position.distance_to(keyboard_origin) > 0.12, "opt-out leaves keyboard locomotion unchanged")
+	await _frames(18) # let prior keyboard acceleration settle
+	var stopped: Vector3 = red.global_position
+	var opted_out_yaw: float = game.camera_rig.yaw
+	_axis(NATIVE, JOY_AXIS_LEFT_X, 0.95)
+	_axis(NATIVE, JOY_AXIS_RIGHT_X, 0.95)
+	await _tap(NATIVE, JOY_BUTTON_START)
+	await _frames(8)
+	_check(game.running and is_equal_approx(game.camera_rig.yaw, opted_out_yaw) and red.global_position.distance_to(stopped) < 0.015, "opt-out does not add live controller movement, orbit, or pause")
+	_axis(NATIVE, JOY_AXIS_RIGHT_X, 0)
+	_axis(NATIVE, JOY_AXIS_LEFT_X, 0)
+	game.hud.toggle_menu()
+	await _frames(3)
+	var paused_focus := root.gui_get_focus_owner()
+	var paused_elapsed: float = game.elapsed
+	await _tap(NATIVE, JOY_BUTTON_DPAD_DOWN)
+	_check(root.gui_get_focus_owner() != paused_focus and game.get_match_phase() == &"paused", "opt-out preserves native D-pad focus in the pause desk")
+	await _tap(NATIVE, JOY_BUTTON_A)
+	await _tap(NATIVE, JOY_BUTTON_START)
+	_check(not game.running and game.elapsed == paused_elapsed, "opt-out A and Start do not resume the paused game")
+	game.hud.toggle_menu()
+	await _frames(3)
 	game.set_gamepad_enabled(true)
 	# Simulate ID-disconnect/reconnect with centered controls and one real release.
 	_connection(SECONDARY, true)

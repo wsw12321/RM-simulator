@@ -144,8 +144,6 @@ func _build_camera() -> void:
 	_label(view_page, "Camera settings apply only in the arena and stay on this device.", 14, UI.DIM)
 
 func _build_help() -> void:
-	var roles := _card(help_page, "Know your team")
-	_label(roles, "RED-01 is your unit. BLUE-01 is the computer opponent.", 15, UI.SOFT)
 	var desktop := _card(help_page, "Mouse & keyboard")
 	_help(desktop, "Drive", "WASD or arrow keys")
 	_help(desktop, "Aim / fire", "Point the mouse; left click or Space fires.")
@@ -156,6 +154,12 @@ func _build_help() -> void:
 	_help(touch, "Aim / fire", "Move the right stick to aim and fire.")
 	_help(touch, "View", "Drag the open field; pinch with two fingers to zoom.")
 	_help(touch, "Pause", "Tap Menu.")
+	# Compact devices should see actual touch instructions before scrolling;
+	# all input modes remain available on the same guide page.
+	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
+		help_page.move_child(touch.get_parent(), 0)
+	var roles := _card(help_page, "Know your team")
+	_label(roles, "RED-01 is your unit. BLUE-01 is the computer opponent.", 15, UI.SOFT)
 	var pad := _card(help_page, "Desktop controller")
 	gamepad_card = pad.get_parent() as PanelContainer
 	_help(pad, "Drive / view", "Left stick drives; right stick turns the camera.")
@@ -193,6 +197,8 @@ func _button(to: Control, key: String, action: Callable, node_name: String, prim
 	button.name = node_name
 	button.add_theme_font_size_override("font_size", 15)
 	button.add_theme_stylebox_override("normal", UI.style(UI.GOLD if primary else UI.SURFACE, UI.GOLD if primary else UI.STROKE, 9, 6))
+	button.add_theme_stylebox_override("disabled", UI.style(Color("#14222a"), Color("#374d59"), 9, 6))
+	button.add_theme_color_override("font_disabled_color", Color("#8da3ac"))
 	to.add_child(button)
 	if not key.is_empty():
 		_copy.append([button, key])

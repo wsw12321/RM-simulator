@@ -79,13 +79,11 @@ func _notification(what: int) -> void:
 		_focused = true
 
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+	if not enabled or not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
-	# Godot already maps D-pad and left stick to UI directions. Consume raw
-	# gamepad events locally so the selected device delivers one native action.
+	# With opt-in off, leave Godot's original D-pad/stick UI actions alone.
+	# Opt-in delivers its own one-shot actions, so consume raw joy events here.
 	get_viewport().set_input_as_handled()
-	if not enabled:
-		return
 	var state: PadState = _pads.get(event.device)
 	if state == null:
 		return
