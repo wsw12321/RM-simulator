@@ -208,6 +208,7 @@ func _place_feedback() -> void:
 
 func _refresh_feedback() -> void:
 	match_feedback.update(game)
+	game.match_audio.observe_state(match_feedback.zone_status[0])
 	for i in zone_labels.size():
 		var state: StringName = match_feedback.zone_status[i]
 		var label := zone_labels[i]
@@ -296,7 +297,7 @@ func _build_menu() -> void:
 	box.add_child(review_result)
 	control_desk_button = UI.button("", _open_control_desk)
 	control_desk_button.name = "OpenControlDesk"
-	_translated.append([control_desk_button, "Controls & camera", "操作与镜头"])
+	_translated.append([control_desk_button, "Controls & settings", "操作与设置"])
 	box.add_child(control_desk_button)
 	restart = UI.button("", _request_restart)
 	restart.name = "Restart"

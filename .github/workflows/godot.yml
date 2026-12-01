@@ -159,6 +159,7 @@ jobs:
           python -m unittest discover -s tests -p test_godot_probe.py
           python -m unittest discover -s tests -p test_android_launcher.py
           python -m unittest discover -s tests -p test_android_artifact.py
+          python tools/generate_match_audio.py --check
 
       - name: Run headless Godot smoke
         shell: bash
@@ -198,6 +199,8 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_result_ui.gd --expect GODOT_MATCH_RESULT_UI_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_feedback.gd --expect GODOT_MATCH_FEEDBACK_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_cue_ui.gd --expect GODOT_MATCH_CUE_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_audio.gd --expect GODOT_MATCH_AUDIO_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_audio_desk.gd --expect GODOT_MATCH_AUDIO_DESK_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK --fixed-fps 60
 
