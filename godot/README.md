@@ -32,6 +32,12 @@ The driver briefing opens on **01 Pitwall Court**, the original continuous centr
 
 Picking a field does not start the clock or change Practice / Standard. The choice is locked during a live or paused round. Restart keeps the chosen field for the next round; returning from another scene or relaunching starts on Pitwall Court. Use the mouse, a focused button with Enter or a touch tap; narrow landscape layouts can scroll the briefing to the two buttons.
 
+## Match result
+
+The arena opens a native result when the round ends. The result names the winner or draw and shows elapsed game time, final scores and each unit's actual final HP. A time-limit win uses the higher score; equal scores at the time limit are a draw. A disabled unit decides the result regardless of the scores shown. Elapsed time is not the scoreboard's remaining clock.
+
+**Back to race desk** (or Escape) keeps the finished round in place and preserves the garage, trials, input guide, and language controls. You can reopen the same result there. **Set up rematch** resets to a stopped briefing on the same arena and waits for an explicit start. Results are session-only; the match view does not create driving records or send telemetry. Narrow views support touch scrolling or Page Up / Page Down.
+
 ## Controls and camera
 
 Open **Controls & camera / 操作与镜头** in the briefing or paused menu. Camera settings let you adjust look speed in 25% steps, reverse either orbit direction, or reduce camera easing. Apply saves the settings locally without changing zoom controls or gameplay speed. Back or Escape discards un-applied edits and returns to the menu, not to live play. Restore camera defaults also requires Apply. The original settings remain the default, and these settings affect the arena camera, not the separate driving-trials scene.
