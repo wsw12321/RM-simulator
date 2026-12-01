@@ -41,7 +41,10 @@ export MINGW_PREFIX="$toolchain"
 export PATH="$toolchain/bin:$PATH"
 "$target-g++" -v >"$logs/compiler.txt" 2>&1
 grep -F 'Thread model: posix' "$logs/compiler.txt"
-test "$("$target-g++" -dumpfullversion)" = '13.2.0'
+# Ubuntu's MinGW driver reports a vendor string such as "13-posix".
+# The exact compiler version is already verified through dpkg above.
+grep '^gcc version ' "$logs/compiler.txt"
+test "$("$target-g++" -dumpmachine)" = "$target"
 cat >"$work/threads.cpp" <<'EOF'
 #include <condition_variable>
 #include <mutex>
