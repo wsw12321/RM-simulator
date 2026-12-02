@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Pitwall: a live scoreboard, a non-blocking field and a keyboard/touch pit menu.
 const UI = preload("res://visual/pitwall_ui.gd")
+const BriefingLayout := preload("res://ui/briefing_layout.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const ArenaPicker := preload("res://visual/arena_picker.gd")
 const ControlDesk := preload("res://settings/control_desk.gd")
@@ -48,6 +49,8 @@ var tape_label: Label
 var shade: ColorRect
 var menu: PanelContainer
 var center: CenterContainer
+var brief_layout := BriefingLayout.new()
+var compact_brief := false
 var section_label: Label
 var scroll: ScrollContainer
 var heading: Label
@@ -323,6 +326,7 @@ func _build_menu() -> void:
 	guide = UI.label("", 15, UI.SOFT)
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(guide)
+	brief_layout.bind(menu, box, heading, arena_picker, [resume, trials, control_desk_button, garage])
 	control_desk = ControlDesk.new()
 	center.add_child(control_desk)
 	control_desk.close_requested.connect(_close_control_desk)
@@ -365,6 +369,7 @@ func _layout() -> void:
 	root.scale = Vector2.ONE * factor
 	root.size = logical / factor
 	var s := root.size
+	compact_brief = compact or physical.y < 520
 	control_desk.fit(s)
 	result_panel.fit(s)
 	var gutter := 10 if compact else 24
@@ -663,6 +668,10 @@ func _update_menu() -> void:
 	control_desk_button.visible = not restarting
 	review_result.visible = ended and not restarting and not _result_snapshot().is_empty()
 	guide.visible = not restarting
+	var compact_launch := compact_brief and ready_now and not restarting
+	control_desk_button.text = _t("Settings", "设置") if compact_launch else _t("Controls & settings", "操作与设置")
+	var display_scale := (get_viewport().get_final_transform() * root.get_global_transform_with_canvas()).get_scale().x
+	brief_layout.fit(compact_launch, menu.custom_minimum_size.x - 48.0, display_scale)
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1":
 		var touch := game.get_node_or_null("TouchControls") as CanvasLayer if is_instance_valid(game) else null
 		if is_instance_valid(touch) and touch.is_left_handed():
