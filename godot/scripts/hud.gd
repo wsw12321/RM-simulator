@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Pitwall: a live scoreboard, a non-blocking field and a keyboard/touch pit menu.
 const UI = preload("res://visual/pitwall_ui.gd")
+const MatchScoreLayout := preload("res://ui/match_score_layout.gd")
 const BriefingLayout := preload("res://ui/briefing_layout.gd")
 const Mark = preload("res://visual/pitwall_mark.gd")
 const ArenaPicker := preload("res://visual/arena_picker.gd")
@@ -36,6 +37,9 @@ var right_slot: HBoxContainer
 var score_row: HBoxContainer
 var clock_stack: VBoxContainer
 var team_columns: Array[VBoxContainer] = []
+var team_footers: Array[HBoxContainer] = []
+var team_roles: Array[Label] = []
+var score_layout := MatchScoreLayout.new()
 var score_card: PanelContainer
 var controls: Button
 var timer_label: Label
@@ -86,6 +90,7 @@ func _ready() -> void:
 	root.theme = theme
 	_build_scoreboard()
 	_build_feedback()
+	score_layout.bind(frame, cue_anchor, score_card, score_row, clock_stack, left_slot, right_slot, team_columns, team_footers, team_roles, conditions, zone_labels)
 	field_guide = FieldGuide.new()
 	root.add_child(field_guide)
 	score_card.item_rect_changed.connect(func(): _place_field_guide.call_deferred())
@@ -184,6 +189,7 @@ func _team(parent: Control, team: int, color: Color) -> void:
 	conditions.append(condition)
 	var role := UI.label("", 12, UI.SOFT, true)
 	role.name = "TeamRole"
+	team_roles.append(role)
 	column.add_child(role)
 	_translated.append([role, "YOU" if team == 0 else "CPU", "玩家" if team == 0 else "电脑"])
 	var state := UI.label("", 12, UI.MINT, true)
@@ -192,6 +198,11 @@ func _team(parent: Control, team: int, color: Color) -> void:
 	state.hide()
 	column.add_child(state)
 	zone_labels.append(state)
+	var footer := UI.hbox(6)
+	footer.name = "HealthAndZone"
+	footer.hide()
+	column.add_child(footer)
+	team_footers.append(footer)
 
 func _spacer(parent: Control) -> void:
 	var spacer := Control.new()
@@ -376,14 +387,9 @@ func _layout() -> void:
 	frame.add_theme_constant_override("margin_left", gutter)
 	frame.add_theme_constant_override("margin_right", gutter)
 	frame.add_theme_constant_override("margin_top", gutter)
-	left_slot.visible = not compact
-	left_slot.custom_minimum_size.x = 175 if not compact else 0
-	right_slot.custom_minimum_size.x = 175 if not compact else 0
 	brand.visible = not compact
-	for col in team_columns:
-		col.custom_minimum_size.x = 62 if s.x < 510 else 105
-	score_row.add_theme_constant_override("separation", 7 if s.x < 510 else 17)
-	clock_stack.custom_minimum_size.x = 62 if s.x < 510 else 79
+	var score_scale := (get_viewport().get_final_transform() * root.get_global_transform_with_canvas()).get_scale().x
+	score_layout.fit(compact, compact or physical.y < 480, s.x, score_scale)
 	var size_limit := minf(540, s.x - gutter * 2)
 	tape.visible = not compact and s.y > 440
 	tape.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
