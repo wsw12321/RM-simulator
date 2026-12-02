@@ -465,6 +465,9 @@ func _show_message(text: String, args: Array = []) -> void:
 	message_remaining = 2.5
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.atlas_open():
+		get_viewport().set_input_as_handled()
+		return
 	if hud.debrief_open():
 		get_viewport().set_input_as_handled()
 		if event is InputEventKey and event.physical_keycode == KEY_ESCAPE and event.pressed and not event.echo:
