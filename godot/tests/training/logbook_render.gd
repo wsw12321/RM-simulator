@@ -50,7 +50,7 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _frames(4)
 	_check(logbook.visible and logbook.count_label.text == "2 / 4 已有记录", "focused ready activation shows exactly two validated results")
-	
+
 	# Actual locale strings come from the same built-in translation as the picker.
 	for i in 4:
 		_check(logbook.route_labels[i].text == hud.course_picker.get_item_text(i) and logbook.route_labels[i].text.begins_with("%02d" % (i+1)), "same translated course name and order")
