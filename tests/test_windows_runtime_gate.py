@@ -83,7 +83,8 @@ class IsolationTests(unittest.TestCase):
             env=gate.isolated_environment(Path(d),scripted=False)
             for key in ("GITHUB_TOKEN","RM_CUSTOM","GODOT_PATH","RM_HEADLESS_SMOKE"): self.assertNotIn(key,env)
             for key in ("APPDATA","LOCALAPPDATA","USERPROFILE","HOME","TEMP","TMP"):
-                self.assertTrue(Path(env[key]).is_relative_to(Path(d))); self.assertTrue(Path(env[key]).is_dir())
+                # Windows temp paths can use 8.3 short names; compare canonical paths.
+                self.assertTrue(Path(env[key]).resolve().is_relative_to(Path(d).resolve())); self.assertTrue(Path(env[key]).is_dir())
     def test_plain_boot_does_not_use_probe_environment(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertNotIn("RM_HEADLESS_SMOKE",gate.isolated_environment(Path(d),scripted=False))
