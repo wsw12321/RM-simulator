@@ -1,0 +1,64 @@
+name: Windows packaged QA fixture A/B
+
+# Internal diagnostic on this stacked draft only. No game artifact is published.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-runtime-fixture.yml'
+      - 'tools/windows_runtime_fixture.py'
+      - 'tests/test_windows_runtime_fixture.py'
+      - 'docs/qa/windows-runtime-fixture/**'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-stock-windows-fixtures:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'work/rm-windows-qa-fixture-1202' &&
+      github.event.pull_request.base.ref == 'work/rm-windows-rc1-ab-1202'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ff70ceeafc97e800471a1c6f88609ba3e77f0638
+          path: pinned-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check fixture isolation and strict runtime classification
+        run: python -m unittest discover -s tests -p 'test_windows_*.py' -v
+      - name: Build and run only the two explicitly internal fixtures
+        run: >-
+          python tools/windows_runtime_fixture.py
+          --source pinned-source
+          --fixture docs/qa/windows-runtime-fixture
+          --work "${{ runner.temp }}/rm-fixture-work"
+          --output "${{ runner.temp }}/rm-fixture-report"
+      - name: Distinguish fixture results from the normal packages
+        if: always()
+        shell: pwsh
+        run: |
+          $summary = "$env:RUNNER_TEMP\rm-fixture-report\summary.md"
+          if (Test-Path $summary) {
+            Get-Content $summary | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            'The Windows QA-only fixture did not complete setup. No gameplay/runtime claim.' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Upload logs and report only, even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-fixture-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rm-fixture-report/**/*.log
+            ${{ runner.temp }}/rm-fixture-report/report.json
+            ${{ runner.temp }}/rm-fixture-report/summary.md
+          if-no-files-found: warn
+          retention-days: 14
