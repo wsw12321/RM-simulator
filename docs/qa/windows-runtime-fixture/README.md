@@ -10,12 +10,17 @@ normally disables that mode; the comparison must not re-enable it.
 For each engine, start from an archive of the same fixed simulator source,
 `ff70ceeafc97e800471a1c6f88609ba3e77f0638`. Overlay the two files in this
 directory and set the disposable project's main scene to the fixture, with an
-unmistakable internal app name. No other game files or settings change. Both
+unmistakable internal app name. Neither build stamps cosmetic PE icon/version
+metadata: the sole test-only export preset overlay sets `application/modify_resources=false`
+for both engines (supported in the [4.3 exporter](https://github.com/godotengine/godot/blob/4.3-stable/platform/windows/export/export_plugin.cpp#L167-L176)
+and [4.8 rc1 exporter](https://github.com/godotengine/godot/blob/7c97c297793ce4711679491d34693a5719a79ebe/platform/windows/export/export_plugin.cpp#L192-L205)).
+The original 4.3 Windows run required an unconfigured rcedit helper to stamp metadata.
+No other game files, export options or settings change. Both
 variants assert the same project-input fingerprint, and the original checkout
 must stay clean. Preserve import/export logs, raw font hashes and known
 metadata migration checks from #37.
 
-Export the disposable project using the exact existing Windows preset under
+Export the disposable project using the existing Windows preset plus that cosmetic-only overlay under
 the official Godot [4.3 stable](https://godotengine.org/download/archive/4.3-stable/)
 or [4.8 rc1](https://godotengine.org/download/archive/4.8-rc1/) editor and
 matching stock templates. Verify compressed sizes and published SHA-512

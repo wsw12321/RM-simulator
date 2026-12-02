@@ -45,6 +45,20 @@ def overlay_settings(text):
     return "".join(lines)
 
 
+def overlay_windows_preset(text):
+    # Both QA fixtures omit cosmetic PE icon/version stamping. Stock 4.3
+    # tries to spawn the optional rcedit helper on Windows otherwise.
+    normalized = text.replace("\r\n", "\n")
+    if normalized.count('\n[preset.1]\n\nname="Windows"\nplatform="Windows Desktop"\n') != 1:
+        raise ValueError("expected the pinned Windows Desktop preset")
+    header = "\n[preset.1.options]\n"
+    if normalized.count(header) != 1 or re.search(r"(?m)^\s*application/modify_resources\s*=", normalized):
+        raise ValueError("ambiguous cosmetic Windows resource option")
+    linebreak = "\r\n" if "\r\n" in text else "\n"
+    original_header = header.replace("\n", linebreak)
+    return text.replace(original_header, original_header + linebreak + "application/modify_resources=false" + linebreak, 1)
+
+
 def add_fixture(project, hashes, fixture):
     path = project / "project.godot"
     with path.open(encoding="utf-8", newline="") as original:
@@ -54,6 +68,14 @@ def add_fixture(project, hashes, fixture):
         staged.write(overlay_settings(settings))
     hashes[path] = ab.sha(path)
     changes["project.godot_fixture"] = hashes[path]
+    preset = project / "export_presets.cfg"
+    changes["export_presets.cfg_before"] = ab.sha(preset)
+    with preset.open(encoding="utf-8", newline="") as original:
+        settings = original.read()
+    with preset.open("w", encoding="utf-8", newline="") as staged:
+        staged.write(overlay_windows_preset(settings))
+    hashes[preset] = ab.sha(preset)
+    changes["export_presets.cfg_fixture"] = hashes[preset]
     destination = project / FIXTURE_DIRECTORY
     destination.mkdir()  # Unexpected fixture in the original package must fail.
     for name in FIXTURE_FILES:

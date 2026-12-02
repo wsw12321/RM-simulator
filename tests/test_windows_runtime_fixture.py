@@ -15,6 +15,24 @@ config/disable_project_settings_override=true
 [arbitrary]
 other="untouched"
 '''
+    preset = '''[preset.0]
+
+name="Linux"
+
+[preset.1]
+
+name="Windows"
+platform="Windows Desktop"
+
+[preset.1.options]
+
+custom_template/release=""
+binary_format/embed_pck=true
+
+[preset.2]
+
+name="Android"
+'''
     result = {"exit": 0, "timed_out": False}
     version = fixture.VERSIONS[fixture.RC_LABEL]
     banner = "Godot Engine v" + version + " - https://godotengine.org\n"
@@ -32,6 +50,16 @@ other="untouched"
             with self.assertRaises(ValueError):
                 fixture.overlay_settings(text)
 
+    def test_windows_preset_only_adds_one_cosmetic_flag(self):
+        raw = self.preset.replace("\n", "\r\n")
+        updated = fixture.overlay_windows_preset(raw)
+        self.assertEqual(updated.replace("\r\napplication/modify_resources=false\r\n", "", 1), raw)
+        self.assertEqual(updated.count("application/modify_resources=false"), 1)
+        with self.assertRaises(ValueError):
+            fixture.overlay_windows_preset(updated)
+        with self.assertRaises(ValueError):
+            fixture.overlay_windows_preset(raw.replace('name="Windows"', 'name="Changed"'))
+
     def test_fixture_inputs_are_hash_identical_across_fresh_overlays(self):
         with tempfile.TemporaryDirectory() as d:
             fixture_dir = Path(d) / "fixtures"
@@ -44,13 +72,15 @@ other="untouched"
                 project.mkdir()
                 conf = project / "project.godot"
                 conf.write_text(self.project, encoding="utf-8")
-                files = {conf: fixture.ab.sha(conf)}
+                windows = project / "export_presets.cfg"
+                windows.write_text(self.preset, encoding="utf-8")
+                files = {conf: fixture.ab.sha(conf), windows: fixture.ab.sha(windows)}
                 for relative, _ in fixture.PROBES.values():
                     probe = project / relative
                     probe.parent.mkdir(parents=True, exist_ok=True)
                     probe.write_text("pre-existing test", encoding="utf-8")
                     files[probe] = fixture.ab.sha(probe)
-                originals = {p: p.read_bytes() for p in files if p != conf}
+                originals = {p: p.read_bytes() for p in files if p not in (conf, windows)}
                 inputs.append(fixture.add_fixture(project, files, fixture_dir))
                 self.assertTrue(all(p.read_bytes() == content for p, content in originals.items()))
             self.assertEqual(inputs[0], inputs[1])
