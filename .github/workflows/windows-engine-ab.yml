@@ -1,0 +1,87 @@
+name: Windows engine A/B diagnostic
+
+# Experiment only: do not add this to release.yml or make it a required check.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-engine-ab.yml'
+      - 'tools/windows_engine_ab.py'
+      - 'tests/test_windows_engine_ab.py'
+      - 'docs/qa/windows-engine-ab/**'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  exact-original-vs-prerelease:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'work/rm-windows-rc1-ab-1202' &&
+      github.event.pull_request.base.ref == 'work/rm-windows-runtime-gate-1202'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ff70ceeafc97e800471a1c6f88609ba3e77f0638
+          path: pinned-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check strict original and comparison validators
+        run: python -m unittest discover -s tests -p 'test_windows_*.py' -v
+      - name: Verify original package provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $uri = 'https://api.github.com/repos/wsw12321/RM-simulator/actions/artifacts/15620088633'
+          $artifact = Invoke-RestMethod -Headers $headers -Uri $uri
+          $artifact | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\rm-ab-original-artifact.json"
+          python -c "import json,pathlib,sys; sys.path.insert(0,'tools'); import windows_runtime_gate as g; g.verify_metadata(json.loads(pathlib.Path(r'$env:RUNNER_TEMP\rm-ab-original-artifact.json').read_text(encoding='utf-8-sig')))"
+      - name: Download exact existing original artifact, not a rebuild
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: wsw12321/RM-simulator
+          run-id: 46911184659
+          artifact-ids: 15620088633
+          path: ${{ runner.temp }}/rm-ab-original
+          merge-multiple: true
+      - name: Compare actual Windows headless runs
+        run: >-
+          python tools/windows_engine_ab.py
+          --source pinned-source
+          --artifact "${{ runner.temp }}/rm-ab-original"
+          --metadata "${{ runner.temp }}/rm-ab-original-artifact.json"
+          --work "${{ runner.temp }}/rm-ab-work"
+          --output "${{ runner.temp }}/rm-ab-report"
+      - name: Report both diagnostic statuses, not a release decision
+        if: always()
+        shell: pwsh
+        run: |
+          $summary = "$env:RUNNER_TEMP\rm-ab-report\summary.md"
+          if (Test-Path $summary) {
+            Get-Content $summary | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            'A/B was not completed. See the failed setup/provenance step. Graphics not tested.' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Preserve diagnostics only, even when either side fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-engine-comparison-qa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rm-ab-report/**/*.log
+            ${{ runner.temp }}/rm-ab-report/comparison.json
+            ${{ runner.temp }}/rm-ab-report/summary.md
+            ${{ runner.temp }}/rm-ab-original-artifact.json
+          if-no-files-found: warn
+          retention-days: 14
