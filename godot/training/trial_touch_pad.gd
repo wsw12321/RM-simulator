@@ -37,7 +37,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_from(screen_position: Vector2) -> void:
-	var local := screen_position - global_position - size * 0.5
+	var local := get_global_transform_with_canvas().affine_inverse() * screen_position - size * 0.5
 	value = (local / (54.0 * _scale_factor())).limit_length(1.0)
 	if value.length() < 0.12:
 		value = Vector2.ZERO

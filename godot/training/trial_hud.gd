@@ -5,6 +5,7 @@ const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
+const RaceLayout := preload("res://training/trial_race_layout.gd")
 const Debrief := preload("res://training/trial_debrief.gd")
 
 const CoursePicker := preload("res://training/trial_course_picker.gd")
@@ -49,12 +50,15 @@ var title: Label
 var hint: Label
 var language_button: Button
 var _captions: Array = []
+var layout: RaceLayout
+var restart_button: Button
 
 func _ready() -> void:
 	Language.initialize()
 	var root := Control.new()
 	screen_root = root
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	root.size = get_viewport().get_visible_rect().size
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _theme()
 	add_child(root)
@@ -130,7 +134,8 @@ func _ready() -> void:
 	actions.add_child(pause_button)
 	recover_button = _button("Recover +3s [R]", func(): recover_requested.emit())
 	actions.add_child(recover_button)
-	actions.add_child(_button("Restart [Enter]", func(): restart_requested.emit()))
+	restart_button = _button("Restart [Enter]", func(): restart_requested.emit())
+	actions.add_child(restart_button)
 	actions.add_child(_button("Orbit <", func(): rotate_requested.emit(-1.0)))
 	actions.add_child(_button("Orbit >", func(): rotate_requested.emit(1.0)))
 	actions.add_child(_button("Zoom +", func(): zoom_requested.emit(-1.0)))
@@ -179,7 +184,34 @@ func _ready() -> void:
 		dismiss_debrief(false)
 		restart_requested.emit()
 	)
+	layout = RaceLayout.new()
+	layout.bind(self, heading, row, actions)
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
 	_apply_language()
+
+func _fit_screen() -> void:
+	var window := get_window()
+	if window == null or not is_inside_tree():
+		return
+	var extent := window.get_visible_rect().size
+	if extent.x <= 0 or extent.y <= 0:
+		return
+	var local_scale := window.get_final_transform().get_scale().abs()
+	var physical := extent * local_scale
+	# A minimized window or the 64px headless dummy isn't a usable device.
+	var compact := physical.x >= 320.0 and physical.y >= 200.0 and (physical.x <= 920.0 or physical.y <= 560.0)
+	# Compact training has an independent physical-pixel HUD. Leave the
+	# 3-D viewport, camera math and project-wide canvas stretch untouched.
+	var factor := 1.0 / maxf(0.01, local_scale.y) if compact else 1.0
+	# Protect a narrow landscape window from reflow beneath the touch pads.
+	if compact:
+		factor *= clampf(minf(physical.x / 600.0, physical.y / 320.0), 0.60, 1.0)
+	screen_root.scale = Vector2.ONE * factor
+	screen_root.size = extent / factor
+	if layout.fit(compact, local_scale.y * factor):
+		_apply_language()
+	_layout_touch_row.call_deferred()
 
 func set_courses(courses: Array[Dictionary]) -> void:
 	courses_cache = courses
@@ -209,6 +241,8 @@ func _apply_language() -> void:
 		course_picker.select(selected)
 	hint.text = tr("Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom.") if touch_row.visible else tr("WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom.")
 	comparison_cache.clear()
+	if layout != null:
+		layout.localize()
 	debrief._apply_copy()
 
 func set_debrief(report: Dictionary, course_title: String) -> void:
@@ -264,22 +298,22 @@ func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
 	detail_label.text = tr("Lesson complete") if step == Lesson.Step.DONE else tr("Step %d / %d") % [step + 1, Lesson.COUNT]
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
-	start_button.text = tr("Start lesson")
+	start_button.text = _caption("Start lesson")
 	pause_button.visible = state.phase in [State.Phase.RUNNING, State.Phase.PAUSED]
-	pause_button.text = tr("Resume [P]") if state.phase == State.Phase.PAUSED else tr("Pause [P]")
-	recover_button.text = tr("Recover [R]")
+	pause_button.text = _caption("Resume [P]") if state.phase == State.Phase.PAUSED else _caption("Pause [P]")
+	recover_button.text = _caption("Recover [R]")
 	recover_button.disabled = state.phase != State.Phase.RUNNING
 
 func refresh(state: RefCounted, best: float, message: String) -> void:
-	start_button.text = tr("Start run")
-	recover_button.text = tr("Recover +3s [R]")
+	start_button.text = _caption("Start run")
+	recover_button.text = _caption("Recover +3s [R]")
 	timer_label.text = State.format_time(state.total())
 	detail_label.text = tr("GATES %02d / %02d   +%.0fs") % [state.next_gate, state.gate_count, state.penalty]
 	best_label.text = tr("BEST  %s") % (State.format_time(best) if best > 0.0 else "--:--.--")
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
 	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
-	pause_button.text = tr("Resume [P]") if state.phase == State.Phase.PAUSED else tr("Pause [P]")
+	pause_button.text = _caption("Resume [P]") if state.phase == State.Phase.PAUSED else _caption("Pause [P]")
 	recover_button.disabled = state.phase != State.Phase.RUNNING
 
 func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: float) -> void:
@@ -288,7 +322,7 @@ func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: 
 		return
 	comparison_cache = snapshot
 	ghost_button.set_pressed_no_signal(enabled)
-	ghost_button.text = tr("Ghost") if available else tr("Ghost (none)")
+	ghost_button.text = _caption("Ghost") if available else _caption("Ghost (none)")
 	ghost_button.tooltip_text = tr("Show the marker of your personal best on this course.") if available else tr("Finish a new personal best without penalties to unlock its ghost.")
 	if not has_split:
 		split_label.text = tr("SPLIT  —")
@@ -301,25 +335,29 @@ func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: 
 		split_label.text = (tr("%.2fs ahead") if ahead else tr("%.2fs behind")) % absf(delta)
 		split_label.add_theme_color_override("font_color", Color("83e2cc") if ahead else Color("ffc178"))
 
+func _caption(full: String) -> String:
+	return layout.caption(full) if layout != null and layout.compact else tr(full)
+
 func play_area() -> Rect2:
-	var viewport_size := screen_root.size
+	var viewport_size := get_viewport().get_visible_rect().size
 	var top := top_margin.get_global_rect().end.y + 16.0
 	var bottom := footer.get_global_rect().position.y - 16.0
 	var touch_active := touch_row.visible or (debrief_open() and _touch_before_debrief)
-	var side := touch_pad.custom_minimum_size.x + 30.0 if touch_active else 32.0
+	var side := touch_pad.get_global_rect().end.x + 10.0 if touch_active else 32.0
 	return Rect2(Vector2(side, top), Vector2(maxf(160, viewport_size.x - 2.0 * side), maxf(120, bottom - top)))
 
 func _layout_touch_row() -> void:
 	if not touch_row.visible:
 		return
-	var top := top_margin.get_global_rect().end.y + 5.0
-	var bottom := footer.get_global_rect().position.y - 5.0
-	var pad_size := clampf(bottom - top, 56.0, 150.0)
+	var top := top_margin.position.y + top_margin.size.y + 5.0
+	var bottom := footer.position.y - 5.0
+	var is_compact := layout != null and layout.compact
+	var pad_size := clampf(bottom - top, 56.0, 76.0 if is_compact else 150.0)
 	var center := (top + bottom) * 0.5 - screen_root.size.y
 	touch_row.offset_top = center - pad_size * 0.5
 	touch_row.offset_bottom = center + pad_size * 0.5
 	touch_pad.custom_minimum_size = Vector2(pad_size, pad_size)
-	brake_button.custom_minimum_size = Vector2(maxf(84.0, pad_size * 0.733), maxf(48.0, pad_size * 0.733))
+	brake_button.custom_minimum_size = Vector2(maxf(60.0 if is_compact else 84.0, pad_size * 0.733), maxf(48.0, pad_size * 0.733))
 
 func clear_controls() -> void:
 	brake_held = false
