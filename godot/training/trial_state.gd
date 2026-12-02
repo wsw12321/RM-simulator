@@ -8,6 +8,7 @@ const COUNTDOWN_SECONDS := 3.0
 const RECOVERY_PENALTY := 3.0
 const CONTACT_PENALTY := 1.0
 
+var timed := true
 var phase: Phase = Phase.READY
 var resume_phase: Phase = Phase.READY
 var gate_count := 0
@@ -19,7 +20,8 @@ var contacts := 0
 var recoveries := 0
 var splits: Array[float] = []
 
-func reset(count: int) -> void:
+func reset(count: int, is_timed: bool = true) -> void:
+	timed = is_timed
 	gate_count = maxi(count, 1)
 	next_gate = 0
 	elapsed = 0.0
@@ -34,7 +36,7 @@ func reset(count: int) -> void:
 
 func start() -> void:
 	if phase == Phase.READY:
-		phase = Phase.COUNTDOWN
+		phase = Phase.COUNTDOWN if timed else Phase.RUNNING
 		changed.emit()
 
 func tick(delta: float) -> void:
@@ -45,14 +47,15 @@ func tick(delta: float) -> void:
 		if countdown <= 0.0:
 			phase = Phase.RUNNING
 			changed.emit()
-	elif phase == Phase.RUNNING:
+	elif phase == Phase.RUNNING and timed:
 		elapsed += delta
 
 func accept_gate(index: int) -> bool:
 	if phase != Phase.RUNNING or index != next_gate:
 		return false
 	next_gate += 1
-	splits.append(total())
+	if timed:
+		splits.append(total())
 	if next_gate == gate_count:
 		phase = Phase.FINISHED
 		finished.emit()
@@ -62,14 +65,16 @@ func accept_gate(index: int) -> bool:
 func add_contact() -> void:
 	if phase == Phase.RUNNING:
 		contacts += 1
-		penalty += CONTACT_PENALTY
+		if timed:
+			penalty += CONTACT_PENALTY
 		changed.emit()
 
 func recover() -> bool:
 	if phase != Phase.RUNNING:
 		return false
 	recoveries += 1
-	penalty += RECOVERY_PENALTY
+	if timed:
+		penalty += RECOVERY_PENALTY
 	changed.emit()
 	return true
 

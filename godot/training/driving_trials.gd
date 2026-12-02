@@ -12,6 +12,7 @@ const GhostPath := preload("res://training/trial_ghost_path.gd")
 const GhostVisual := preload("res://training/trial_ghost_visual.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
 const CrossoverArt := preload("res://training/crossover_track_art.gd")
+const PracticeControls := preload("res://training/trial_practice_controls.gd")
 const TrialReport := preload("res://training/trial_report.gd")
 
 var state := State.new()
@@ -20,6 +21,8 @@ var course_index := 0
 var course: Dictionary
 var lesson := Lesson.new()
 var tutorial := false
+var free_practice := false
+var practice_controls := PracticeControls.new()
 var records: RefCounted
 var driver: CharacterBody3D
 var world: Node3D
@@ -73,6 +76,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_courses(courses)
+	practice_controls.install(hud, _toggle_free_practice)
 	hud.interface_changed.connect(_on_display_changed)
 	hud.start_requested.connect(start_run)
 	hud.pause_requested.connect(toggle_pause)
@@ -97,7 +101,15 @@ func select_course(index: int) -> void:
 	hud.course_picker.select(course_index)
 	_load_course()
 
+func _toggle_free_practice() -> void:
+	# Mode changes never start a run or discard an in-flight attempt.
+	if tutorial or state.phase not in [State.Phase.READY, State.Phase.FINISHED]:
+		return
+	free_practice = not free_practice
+	_load_course()
+
 func _toggle_tutorial() -> void:
+	free_practice = false
 	if tutorial:
 		select_course(course_index)
 	else:
@@ -127,7 +139,7 @@ func _load_course() -> void:
 	last_split_delta = 0.0
 	has_split = false
 	lesson.reset(course.spawn, camera_yaw)
-	state.reset(course.gates.size())
+	state.reset(course.gates.size(), not free_practice)
 	resume_point = course.spawn
 	driver.teleport(resume_point)
 	hud.clear_controls()
@@ -225,9 +237,13 @@ func _gate_entered(index: int, body: Node3D) -> void:
 		# The gate center is a clear, reproducible recovery point. It does not award another gate.
 		resume_point = course.gates[index]
 		if state.phase != State.Phase.FINISHED:
-			_show_message("GATE %02d  /  clean line to %02d", [index + 1, index + 2])
+			if not free_practice:
+				_show_message("GATE %02d  /  clean line to %02d", [index + 1, index + 2])
 	elif state.phase == State.Phase.RUNNING and index > state.next_gate:
-		_show_message("Follow the order: gate %02d is next", [state.next_gate + 1])
+		if free_practice:
+			_show_message(PracticeControls.copy("Follow the order: gate %02d is next", "请依次通过：下一道门是 %02d") % (state.next_gate + 1))
+		else:
+			_show_message("Follow the order: gate %02d is next", [state.next_gate + 1])
 
 func _on_display_changed() -> void:
 	_refresh_gate_visuals()
@@ -254,7 +270,7 @@ func _physics_process(delta: float) -> void:
 	if driver == null:
 		return
 	driver.enabled = state.phase == State.Phase.RUNNING
-	if driver.enabled and not tutorial:
+	if driver.enabled and not tutorial and not free_practice:
 		capture.capture(state.elapsed, driver.global_position, driver.visual_yaw())
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if not touch_movement.is_zero_approx():
@@ -281,6 +297,11 @@ func _present_hud() -> void:
 		return
 	if tutorial:
 		hud.refresh_lesson(state, lesson.step, _lesson_message())
+		practice_controls.present(hud, state, false, true)
+		return
+	if free_practice:
+		hud.refresh(state, 0.0, _practice_message())
+		practice_controls.present(hud, state, true, false)
 		return
 	var message: String = course.get("subtitle", "")
 	match state.phase:
@@ -302,6 +323,21 @@ func _present_hud() -> void:
 	if hud != null:
 		hud.refresh(state, records.best(course.id), message + ("  |  " + tr(ghost_save_note) if not ghost_save_note.is_empty() else ""))
 		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
+		practice_controls.present(hud, state, false, false)
+
+func _practice_message() -> String:
+	match state.phase:
+		State.Phase.READY:
+			return PracticeControls.copy("Explore this course without a clock. Times and ghosts are not saved.", "按自己的节奏熟悉赛道。不计时，不保存成绩或影迹。")
+		State.Phase.RUNNING:
+			if message_remaining > 0.0:
+				return transient_message
+			return PracticeControls.copy("Next: gate %02d  |  recovery is free", "下一道门：%02d  |  可随时免费复位") % (state.next_gate + 1)
+		State.Phase.PAUSED:
+			return PracticeControls.copy("Practice paused. Resume when ready.", "练习已暂停。准备好后继续。")
+		State.Phase.FINISHED:
+			return PracticeControls.copy("Course complete. Practice again or choose Timed trials. Nothing saved.", "路线已完成。可以再练一次或切换计时试炼。本次没有保存成绩。")
+	return ""
 
 func _lesson_message() -> String:
 	if state.phase == State.Phase.READY:
@@ -326,7 +362,7 @@ func start_run() -> void:
 	if state.phase != State.Phase.READY:
 		return
 	hud.clear_controls()
-	if not tutorial:
+	if not tutorial and not free_practice:
 		# Capture the comparison before starting; a new PB cannot replace its own baseline.
 		_run_best_before = records.best(course.id)
 		comparison_splits = records.best_splits(course.id).duplicate()
@@ -358,14 +394,20 @@ func recover_driver() -> void:
 		capture.invalidate()
 		driver.teleport(resume_point)
 		hud.clear_controls()
-		_show_message("RECOVERED  +3s  /  back to your last checkpoint")
+		if free_practice:
+			_show_message(PracticeControls.copy("Recovered to your last checkpoint. No penalty.", "已回到最后一道检查点，无罚时。"))
+		else:
+			_show_message("RECOVERED  +3s  /  back to your last checkpoint")
 
 func _on_contact() -> void:
 	if tutorial:
 		return
 	state.add_contact()
 	capture.invalidate()
-	_show_message("OBSTACLE CONTACT  +1s  /  brake for a cleaner line")
+	if free_practice:
+		_show_message(PracticeControls.copy("Obstacle contact. Slow down and try another line.", "碰到障碍了。放慢速度，试试另一条线路。"))
+	else:
+		_show_message("OBSTACLE CONTACT  +1s  /  brake for a cleaner line")
 
 func _finished() -> void:
 	driver.enabled = false
@@ -373,6 +415,9 @@ func _finished() -> void:
 	hud.clear_controls()
 	if tutorial:
 		lesson.step = Lesson.Step.DONE
+		return
+	if free_practice:
+		# Practice has no timed result, best/ghost write, or timed debrief.
 		return
 	capture.capture(state.elapsed, driver.global_position, driver.visual_yaw(), true)
 	var result: Dictionary = records.consider(course.id, state.total(), state.splits, capture.samples)
@@ -399,7 +444,7 @@ func _finish_text() -> String:
 	return text
 
 func _set_ghost_enabled(enabled: bool) -> void:
-	if tutorial:
+	if tutorial or free_practice:
 		return
 	ghost_enabled = enabled
 	ghost_save_note = "" if records.set_ghost_enabled(enabled) else "Ghost setting not saved"
@@ -409,7 +454,7 @@ func _update_ghost() -> void:
 	if ghost == null:
 		return
 	var running := state.phase == State.Phase.RUNNING or (state.phase == State.Phase.PAUSED and state.resume_phase == State.Phase.RUNNING)
-	if running and ghost_enabled and not ghost_track.is_empty() and state.elapsed <= ghost_track[ghost_track.size() - GhostPath.STRIDE]:
+	if not free_practice and not tutorial and running and ghost_enabled and not ghost_track.is_empty() and state.elapsed <= ghost_track[ghost_track.size() - GhostPath.STRIDE]:
 		ghost.show_pose(GhostPath.pose_at(ghost_track, state.elapsed))
 	else:
 		ghost.visible = false
