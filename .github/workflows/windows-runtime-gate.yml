@@ -1,0 +1,76 @@
+name: Exact Windows package runtime QA
+
+# Non-release, bounded diagnosis of an existing verified Actions artifact.
+# It never exports/rebuilds, publishes, accepts an SDK license, or installs drivers.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-runtime-gate.yml'
+      - 'tools/windows_runtime_gate.py'
+      - 'tests/test_windows_runtime_gate.py'
+      - 'docs/qa/windows-runtime-gate/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows-headless-package:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test diagnosis failure propagation
+        run: python -m unittest discover -s tests -p test_windows_runtime_gate.py -v
+      - name: Record and verify source artifact identity
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $artifact = Invoke-RestMethod -Headers $headers -Uri 'https://api.github.com/repos/wsw12321/RM-simulator/actions/artifacts/15620088633'
+          $artifact | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\rm-windows-artifact.json"
+          python -c "import importlib.util,json,pathlib; s=importlib.util.spec_from_file_location('w','tools/windows_runtime_gate.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.verify_metadata(json.loads(pathlib.Path(r'$env:RUNNER_TEMP\rm-windows-artifact.json').read_text(encoding='utf-8-sig')))"
+      - name: Download exact existing CI75 artifact (not latest and not a rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: wsw12321/RM-simulator
+          run-id: 46911184659
+          artifact-ids: 15620088633
+          path: ${{ runner.temp }}/rm-windows-package
+          merge-multiple: true
+      - name: Verify Windows payload then run bounded headless native entry/probes
+        run: >-
+          python tools/windows_runtime_gate.py
+          --artifact "${{ runner.temp }}/rm-windows-package"
+          --metadata "${{ runner.temp }}/rm-windows-artifact.json"
+          --output "${{ runner.temp }}/rm-windows-report"
+      - name: Publish diagnostic summary (not a Release)
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:RUNNER_TEMP\rm-windows-report\summary.md") {
+            Get-Content "$env:RUNNER_TEMP\rm-windows-report\summary.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            'Windows runtime was not reached. See failed provenance/setup step; no graphical claim.' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Preserve complete diagnostic logs even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-runtime-qa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rm-windows-report/report.json
+            ${{ runner.temp }}/rm-windows-report/summary.md
+            ${{ runner.temp }}/rm-windows-report/*/engine.log
+            ${{ runner.temp }}/rm-windows-report/*/stdout.log
+            ${{ runner.temp }}/rm-windows-artifact.json
+          if-no-files-found: warn
+          retention-days: 14
