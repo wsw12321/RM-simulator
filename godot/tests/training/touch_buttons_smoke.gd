@@ -92,7 +92,7 @@ func _run() -> void:
 	await _finger(0, point + Vector2(0, 100), false)
 	check(game.course_index == 0, "selector drag out does not change course")
 	await _tap(prev_button)
-	check(game.course_index == 2 and chooser.name_label.text.begins_with("03 /"), "previous wraps from first to last and labels the new course")
+	check(game.course_index == game.courses.size() - 1 and chooser.name_label.text.begins_with("04 /"), "previous wraps from first to last and labels the new course")
 	await _tap(next_button)
 	check(game.course_index == 0, "next wraps from last to first")
 	root.size = Vector2i(1280, 800)

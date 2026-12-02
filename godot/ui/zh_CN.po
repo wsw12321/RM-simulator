@@ -96,6 +96,12 @@ msgstr "02 / 连续折返"
 msgid "03 / PRECISION"
 msgstr "03 / 精准穿行"
 
+msgid "04 / CROSSOVER"
+msgstr "04 / 交叉回环"
+
+msgid "Read the crossing. Change direction around both islands."
+msgstr "绕过两座岛台，两次穿过中央交叉区。"
+
 msgid "Find the rhythm. Brake before the turn."
 msgstr "找到节奏，在入弯前制动。"
 

@@ -22,7 +22,7 @@ func _run() -> void:
 	await _test_actual_scene()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	if failures.is_empty():
-		print("DRIVING_TRIALS_OK checks=%d courses=3 native_physics=true" % checks)
+		print("DRIVING_TRIALS_OK checks=%d courses=4 native_physics=true" % checks)
 		quit(0)
 	else:
 		print("DRIVING_TRIALS_FAILED failures=%d checks=%d" % [failures.size(), checks])

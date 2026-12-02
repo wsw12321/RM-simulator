@@ -1,6 +1,7 @@
 extends SceneTree
 ## No fixture scene: test the same main scene, controls, camera and actors as a player.
 ## Optional RM_HUD_CAPTURE_DIR writes screenshots with a real display driver.
+const FirstView := preload("res://tests/briefing_first_view.gd")
 const Language := preload("res://ui/interface_language.gd")
 var failures: Array[String] = []
 var checks := 0
@@ -16,6 +17,7 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	await FirstView.new().run(self, check)
 	Language.prefs_path = "user://pitwall_qa_%d.cfg" % OS.get_process_id()
 	var fixture := ConfigFile.new()
 	fixture.set_value("unrelated", "preserve", 17)
