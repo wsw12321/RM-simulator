@@ -76,6 +76,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_courses(courses)
+	hud.local_best = func(course_id: String): return records.best(course_id)
 	practice_controls.install(hud, _toggle_free_practice)
 	hud.interface_changed.connect(_on_display_changed)
 	hud.start_requested.connect(start_run)
@@ -465,7 +466,7 @@ func _show_message(text: String, args: Array = []) -> void:
 	message_remaining = 2.5
 
 func _unhandled_input(event: InputEvent) -> void:
-	if hud.atlas_open():
+	if hud.atlas_open() or hud.logbook_open():
 		get_viewport().set_input_as_handled()
 		return
 	if hud.debrief_open():
