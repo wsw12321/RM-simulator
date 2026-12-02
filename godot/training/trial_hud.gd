@@ -5,6 +5,7 @@ const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
+const Atlas := preload("res://training/trial_route_atlas.gd")
 const RaceLayout := preload("res://training/trial_race_layout.gd")
 const Debrief := preload("res://training/trial_debrief.gd")
 
@@ -52,6 +53,9 @@ var language_button: Button
 var _captions: Array = []
 var layout: RaceLayout
 var restart_button: Button
+var atlas: Atlas
+var map_button: Button
+var _touch_before_atlas := false
 
 func _ready() -> void:
 	Language.initialize()
@@ -134,6 +138,9 @@ func _ready() -> void:
 	actions.add_child(pause_button)
 	recover_button = _button("Recover +3s [R]", func(): recover_requested.emit())
 	actions.add_child(recover_button)
+	map_button = _button("", _open_atlas)
+	map_button.name = "PreviewRoute"
+	actions.add_child(map_button)
 	restart_button = _button("Restart [Enter]", func(): restart_requested.emit())
 	actions.add_child(restart_button)
 	actions.add_child(_button("Orbit <", func(): rotate_requested.emit(-1.0)))
@@ -184,6 +191,9 @@ func _ready() -> void:
 		dismiss_debrief(false)
 		restart_requested.emit()
 	)
+	atlas = Atlas.new()
+	root.add_child(atlas)
+	atlas.dismissed.connect(_close_atlas)
 	layout = RaceLayout.new()
 	layout.bind(self, heading, row, actions)
 	get_viewport().size_changed.connect(_fit_screen)
@@ -228,6 +238,8 @@ func _toggle_language() -> void:
 
 func _apply_language() -> void:
 	title.text = tr("Driving basics") if lesson_mode else tr("Driving trials")
+	map_button.text = "Route map" if Language.english else "路线图"
+	map_button.tooltip_text = "Preview the gates in order" if Language.english else "按过门顺序预读路线"
 	tutorial_button.text = tr("Timed trials") if lesson_mode else tr("Driving basics")
 
 	course_picker.set_actions(tr("Previous course"), tr("Next course"))
@@ -244,6 +256,30 @@ func _apply_language() -> void:
 	if layout != null:
 		layout.localize()
 	debrief._apply_copy()
+
+func atlas_open() -> bool:
+	return atlas != null and atlas.visible
+
+func _open_atlas() -> void:
+	var selected := course_picker.selected
+	if not map_button.is_visible_in_tree() or selected < 0 or selected >= courses_cache.size():
+		return
+	_touch_before_atlas = touch_row.visible
+	clear_controls()
+	top_margin.hide()
+	footer.hide()
+	touch_row.hide()
+	atlas.open_sheet(courses_cache[selected])
+
+func _close_atlas() -> void:
+	if not atlas_open():
+		return
+	atlas.hide()
+	top_margin.show()
+	footer.show()
+	touch_row.visible = _touch_before_atlas
+	if map_button.is_visible_in_tree():
+		map_button.grab_focus()
 
 func set_debrief(report: Dictionary, course_title: String) -> void:
 	if report.is_empty():
@@ -295,6 +331,8 @@ func set_tutorial_mode(value: bool) -> void:
 	_apply_language()
 
 func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
+	map_button.hide()
+	recover_button.show()
 	detail_label.text = tr("Lesson complete") if step == Lesson.Step.DONE else tr("Step %d / %d") % [step + 1, Lesson.COUNT]
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
@@ -305,6 +343,8 @@ func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
 	recover_button.disabled = state.phase != State.Phase.RUNNING
 
 func refresh(state: RefCounted, best: float, message: String) -> void:
+	map_button.visible = state.phase == State.Phase.READY
+	recover_button.visible = not map_button.visible
 	start_button.text = _caption("Start run")
 	recover_button.text = _caption("Recover +3s [R]")
 	timer_label.text = State.format_time(state.total())
