@@ -357,7 +357,7 @@ func _layout_touch_row() -> void:
 	touch_row.offset_top = center - pad_size * 0.5
 	touch_row.offset_bottom = center + pad_size * 0.5
 	touch_pad.custom_minimum_size = Vector2(pad_size, pad_size)
-	brake_button.custom_minimum_size = Vector2(maxf(60.0 if is_compact else 84.0, pad_size * 0.733), maxf(48.0, pad_size * 0.733))
+	brake_button.custom_minimum_size = Vector2(maxf(70.0 if is_compact else 84.0, pad_size * 0.733), maxf(48.0, pad_size * 0.733))
 
 func clear_controls() -> void:
 	brake_held = false

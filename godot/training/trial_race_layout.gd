@@ -84,7 +84,7 @@ func fit(value: bool, visible_scale: float) -> bool:
 			group.move_child(node, entry[2])
 		for label in [hud.timer_label,hud.detail_label,hud.best_label,hud.split_label]:
 			label.size_flags_horizontal = Control.SIZE_FILL
-	hud.title.visible = not compact
+	hud.title.visible = not compact or hud.lesson_mode
 	hud.hint.visible = not compact
 	row.visible = not compact
 	rail.visible = compact
@@ -142,6 +142,7 @@ func caption(key: String) -> String:
 func localize() -> void:
 	if not compact:
 		return
+	hud.title.visible = hud.lesson_mode
 	hud.course_picker.previous.text = "‹"
 	hud.course_picker.next.text = "›"
 	hud.course_picker.previous.tooltip_text = tr("Previous course")
