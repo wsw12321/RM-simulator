@@ -23,7 +23,7 @@ func _run() -> void:
 	await _test_scene()
 	_remove_file()
 	if failures == 0:
-		print("DRIVING_GHOST_OK checks=%d courses=3" % checks)
+		print("DRIVING_GHOST_OK checks=%d courses=4" % checks)
 		quit(0)
 	else:
 		print("DRIVING_GHOST_FAILED failures=%d checks=%d" % [failures, checks])

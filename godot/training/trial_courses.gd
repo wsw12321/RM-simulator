@@ -32,4 +32,13 @@ static func all() -> Array[Dictionary]:
 				[Vector3(6, 0, 2), Vector3(2.2, 1, 10)],
 			],
 		},
+		{
+			"id": "crossover-v1", "title": "04 / CROSSOVER", "subtitle": "Read the crossing. Change direction around both islands.",
+			"spawn": Vector3(-9, 0, 5.5), "gold": 15.0, "silver": 21.0,
+			"gates": [Vector3(-9, 0, 0), Vector3(-9, 0, -4.5), Vector3(-2.5, 0, -4.5), Vector3(2.5, 0, 4.5), Vector3(9, 0, 4.5), Vector3(9, 0, 0), Vector3(9, 0, -4.5), Vector3(2.5, 0, -4.5), Vector3(-2.5, 0, 4.5), Vector3(-9, 0, 4.5)],
+			"obstacles": [
+				[Vector3(-5.7, 0, 0), Vector3(3, 1.1, 4.4)],
+				[Vector3(5.7, 0, 0), Vector3(3, 1.1, 4.4)],
+			],
+		},
 	]

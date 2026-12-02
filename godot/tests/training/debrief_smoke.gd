@@ -25,7 +25,7 @@ func _run() -> void:
 	_rules()
 	await _entry_and_native_courses()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=3" % ["OK" if failures == 0 else "FAIL", checks, failures])
+	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=4" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 
 func _rules() -> void:
