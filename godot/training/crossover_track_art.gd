@@ -1,5 +1,5 @@
-extends RefCounted
-## One static, original vertex-coloured mesh for the Crossover driving course.
+extends MeshInstance3D
+## A static set and a single active lane for the fictional Crossover driving course.
 ## Road paint is flat; both low timing instruments live within the solid islands.
 ## No new physics, fonts, textures, animation or per-frame work.
 const COURSE_ID := "crossover-v1"
@@ -8,14 +8,22 @@ const SLATE := Color("#344b59")
 const CLOCK := Color("#667c84")
 const BONE := Color("#d8c9a9")
 const COPPER := Color("#b76d4f")
-const ROUTE := Color("#57828a")
-const LAP := Color("#aa785f")
+const ROUTE := Color("#203f48")
+const LAP := Color("#715348")
+const GUIDE := Color("#38d1bb")
+const SHOE := Color("#122a37")
 const PAINT_Y := 0.041 # Above the common floor grid, below the gate ring.
 
 var _st := SurfaceTool.new()
+var _lane := MeshInstance3D.new()
+var _legs: Array[ArrayMesh] = []
+var active_leg := -1
+var _clear_centers: Array[Vector3] = []
 
 func build(course: Dictionary) -> MeshInstance3D:
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_clear_centers.assign(course.gates)
+	_clear_centers.append(course.spawn)
 	# Native course data is authoritative. Do not give the art its own route.
 	var previous: Vector3 = course.spawn
 	for i in course.gates.size():
@@ -38,12 +46,77 @@ func build(course: Dictionary) -> MeshInstance3D:
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.roughness = 0.92
-	var result := MeshInstance3D.new()
-	result.name = "CrossoverChronograph"
-	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	result.mesh = _st.commit()
-	result.material_override = material
-	return result
+	name = "CrossoverChronograph"
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh = _st.commit()
+	material_override = material
+	_lane.name = "CurrentLine"
+	_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lane.material_override = material
+	add_child(_lane)
+	previous = course.spawn
+	for gate: Vector3 in course.gates:
+		_st = SurfaceTool.new()
+		_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_current_line(previous, gate)
+		_legs.append(_st.commit())
+		previous = gate
+	_st = null
+	select_leg(0)
+	return self
+
+func select_leg(index: int) -> void:
+	if index == active_leg:
+		return
+	active_leg = index
+	_lane.mesh = _legs[index] if index >= 0 and index < _legs.size() else null
+	_lane.visible = _lane.mesh != null
+
+func _current_line(start: Vector3, finish: Vector3) -> void:
+	# A solid spine encodes the active route without relying on colour. Even
+	# when the two diagonals overlap, only ONE passes through the junction.
+	var length := start.distance_to(finish)
+	var dir := start.direction_to(finish)
+	var across := Vector3(-dir.z, 0, dir.x)
+	var steps := maxi(1, ceili(length / 0.18))
+	var first := -1
+	for i in range(steps + 2):
+		var pos := start.lerp(finish, minf(float(i) / steps, 1.0))
+		var free := i <= steps and _away_from_gate(pos, 1.12)
+		if free and first == -1:
+			first = i
+		elif not free and first >= 0:
+			if i - first >= 2:
+				var a := start.lerp(finish, float(first) / steps) + Vector3.UP * (PAINT_Y + 0.011)
+				var b := start.lerp(finish, float(i - 1) / steps) + Vector3.UP * (PAINT_Y + 0.011)
+				_strip(a, b, 0.27, SHOE)
+				_strip(a + Vector3.UP * 0.003, b + Vector3.UP * 0.003, 0.14, GUIDE)
+			first = -1
+	var n := maxi(1, floori(length / 2.45))
+	# Odd count guarantees a directional arrow exactly at the diagonal crossing.
+	if n % 2 == 0:
+		n -= 1
+	for i in n:
+		var mark := start.lerp(finish, float(i + 1) / float(n + 1))
+		if not _away_from_gate(mark, 1.38):
+			continue
+		mark.y = PAINT_Y + 0.020
+		_chevron(mark, dir, across, 0.56, SHOE)
+		_chevron(mark + Vector3.UP * 0.005, dir, across, 0.40, GUIDE)
+
+func _away_from_gate(at: Vector3, radius: float) -> bool:
+	for center in _clear_centers:
+		if at.distance_squared_to(center) < radius * radius:
+			return false
+	return true
+
+func _chevron(at: Vector3, forward: Vector3, side: Vector3, scale_by: float, colour: Color) -> void:
+	var nose := at + forward * scale_by * 0.9
+	var notch := at - forward * scale_by * 0.12
+	var left := at - forward * scale_by * 0.64 + side * scale_by
+	var right := at - forward * scale_by * 0.64 - side * scale_by
+	_tri(nose, left, notch, Vector3.UP, colour)
+	_tri(nose, notch, right, Vector3.UP, colour)
 
 func _road_marks(start: Vector3, finish: Vector3) -> void:
 	var length := start.distance_to(finish)
@@ -56,7 +129,7 @@ func _road_marks(start: Vector3, finish: Vector3) -> void:
 	var count := maxi(1, floori((length - 1.8) / 1.6))
 	for i in count:
 		var at := start.lerp(finish, float(i + 1) / float(count + 1))
-		if Vector2(at.x, at.z).length() < 1.35:
+		if Vector2(at.x, at.z).length() < 1.35 or not _away_from_gate(at, 1.22):
 			continue
 		at.y = PAINT_Y
 		var nose := at + forward * 0.28
@@ -67,19 +140,13 @@ func _road_marks(start: Vector3, finish: Vector3) -> void:
 		_tri(nose, notch, right, Vector3.UP, ROUTE)
 
 func _crossing() -> void:
-	# Four tangent brackets, not a ring or an arrow: mark the junction without
-	# implying an eleventh checkpoint or giving either diagonal priority.
-	var center := Vector3(0, PAINT_Y, 0)
-	for i in 4:
-		var angle := PI / 2.0 * i
-		var normal := Vector3(cos(angle), 0, sin(angle))
-		var tangent := Vector3(-normal.z, 0, normal.x)
-		var mid := center + normal * 1.16
-		_strip(mid - tangent * 0.41, mid + tangent * 0.41, 0.12, LAP)
-		for sign_value in [-1.0, 1.0]:
-			var elbow := mid + tangent * 0.41 * float(sign_value)
-			_strip(elbow, elbow - normal * 0.24, 0.12, LAP)
-	_plate(center, Vector2(0.24, 0.24), ROUTE)
+	# Two quiet painter's bars flank the crossing. Leave its middle blank for
+	# the active direction instead of painting a target-shaped junction marker.
+	for x in [-1.0, 1.0]:
+		for i in 2:
+			var side := float(x)
+			var mid := Vector3(side * (1.30 + i * 0.24), PAINT_Y, 0)
+			_strip(mid - Vector3.BACK * 0.34, mid + Vector3.BACK * 0.34, 0.11, LAP)
 
 func _timing_island(base: Vector3, footprint: Vector3, index: int) -> void:
 	# A stepped suitcase chronograph and instrument legend. The long plinth
