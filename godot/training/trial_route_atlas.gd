@@ -50,10 +50,12 @@ func _ready() -> void:
 	close_button = _button(header,"CloseAtlas",func(): dismissed.emit())
 	chart = Chart.new()
 	chart.clip_contents = true
-	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chart.mouse_filter = Control.MOUSE_FILTER_STOP
+	chart.gate_chosen.connect(_inspect_leg)
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(chart)
 	note = _label(page,13,Color("bfd0cd"))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var controls := HBoxContainer.new()
 	page.add_child(controls)
 	prev_button = _button(controls,"PreviousLeg",func(): turn_page(-1))
@@ -71,6 +73,9 @@ func _ready() -> void:
 		loop[i].focus_next = loop[i].get_path_to(loop[(i+1)%loop.size()])
 		loop[i].focus_previous = loop[i].get_path_to(loop[posmod(i-1,loop.size())])
 	resized.connect(_fit)
+	# Wrapping a newly populated note can give Container one interim minimum
+	# at width zero. Recenter once its final layout metrics settle.
+	card.minimum_size_changed.connect(func(): _fit.call_deferred())
 	hide()
 
 func _label(parent: Node, font_size: int, color: Color) -> Label:
@@ -101,6 +106,11 @@ func open_sheet(data: Dictionary) -> void:
 	_fit()
 	next_button.grab_focus()
 
+func _inspect_leg(number: int) -> void:
+	if visible and not course.is_empty():
+		leg = clampi(number, 0, course.gates.size()-1)
+		_update()
+
 func turn_page(step: int) -> void:
 	if not visible or course.is_empty():
 		return
@@ -116,7 +126,7 @@ func _update() -> void:
 	close_button.text = _copy("Close","关闭")
 	prev_button.text = _copy("‹ Previous","‹ 上一段")
 	next_button.text = _copy("Next ›","下一段 ›")
-	note.text = _copy("Diamond: start   ·   Square: finish   ·   Fixed top view, not a racing line","菱形为起点  ·  方形为终点  ·  固定俯视示意，非行车轨迹")
+	note.text = _copy("Tap a gate   ·   Diamond: start   ·   Square: finish   ·   Schematic, not a racing line","点选关卡  ·  菱形起点  ·  方形终点  ·  固定俯视示意，非行车轨迹")
 	var count: int = course.gates.size()
 	serial.text = _copy("LEG %02d / %02d","路段 %02d / %02d") % [leg+1,count]
 	var source := _copy("Start","起点") if leg == 0 else "%02d" % leg
@@ -133,7 +143,10 @@ func _fit() -> void:
 	var gutter := 8.0 if compact else 22.0
 	var viewport_size := Vector2(minf(840.0,size.x-2*gutter),minf(560.0,size.y-2*gutter))
 	for side in ["top","left","bottom","right"]:
-		margin.add_theme_constant_override("margin_"+side, 8 if compact else 15)
+		var key: String = "margin_" + side
+		var target := 8 if compact else 15
+		if margin.get_theme_constant(key) != target:
+			margin.add_theme_constant_override(key,target)
 	card.size = viewport_size
 	card.position = ((size-card.size)/2).round()
 

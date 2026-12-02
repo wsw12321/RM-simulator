@@ -1,5 +1,6 @@
 extends Control
 ## Read-only orthographic plot. The selected course owns every world coordinate.
+signal gate_chosen(leg: int)
 const PAPER := Color("f1eddf")
 const GRID := Color("dad8ca")
 const INK := Color("18323c")
@@ -8,6 +9,8 @@ const ORANGE := Color("a74629")
 const PINE := Color("23604e")
 var course: Dictionary = {}
 var leg := 0
+var _pressed_leg := -1
+var _press_at := Vector2.ZERO
 
 func set_sheet(data: Dictionary, active: int) -> void:
 	course = data
@@ -42,6 +45,46 @@ func _bounds(points: PackedVector2Array) -> Rect2:
 
 func _to_paper(p: Vector2, bounds: Rect2, rect: Rect2, scale_factor: float) -> Vector2:
 	return rect.get_center() + (p - bounds.get_center()) * scale_factor
+
+## Transform the actual X/Z coordinate into sheet-local space. Rendering and
+## hit testing share this transform, never a second hand-authored route.
+func field_to_sheet(world_point: Vector3) -> Vector2:
+	var points := _all_points()
+	if points.size() < 2:
+		return Vector2.ZERO
+	var bounds := _bounds(points)
+	var rect := _plot_rect()
+	return _to_paper(_xz(world_point), bounds, rect, minf(rect.size.x/bounds.size.x, rect.size.y/bounds.size.y))
+
+func _hit_leg(at: Vector2) -> int:
+	# Adjacent start/finish can be close: always take the nearest actual mark.
+	if course.is_empty():
+		return -1
+	var best := 22.0
+	var result := -1
+	for i in course.gates.size()+1:
+		var point: Vector3 = course.spawn if i == 0 else course.gates[i-1]
+		var distance := field_to_sheet(point).distance_to(at)
+		if distance < best:
+			best = distance
+			result = maxi(0,i-1)
+	return result
+
+func _gui_input(event: InputEvent) -> void:
+	# This training scene already emulates the primary touch as a mouse.
+	# Handle exactly one event family; a dragged/cancelled press does not select.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressed_leg = _hit_leg(event.position)
+			_press_at = event.position
+		else:
+			var match_press: bool = not event.canceled and _pressed_leg >= 0 and _hit_leg(event.position) == _pressed_leg and event.position.distance_to(_press_at) < 12.0
+			if match_press:
+				gate_chosen.emit(_pressed_leg)
+			_pressed_leg = -1
+		accept_event()
+	elif event is InputEventMouseMotion and _pressed_leg >= 0 and event.position.distance_to(_press_at) >= 12.0:
+		_pressed_leg = -1
 
 func _draw() -> void:
 	if size.x < 4 or size.y < 4:
@@ -81,8 +124,15 @@ func _draw() -> void:
 	var direction := (b-a).normalized()
 	var middle := a.lerp(b, 0.53)
 	var normal := direction.orthogonal()
-	var triangle := PackedVector2Array([middle+direction*6.0, middle-direction*4.7+5.1*normal, middle-direction*4.7-5.1*normal])
-	draw_colored_polygon(triangle, ORANGE)
+	# A high-contrast arrow medallion is readable where the paths intersect;
+	# shrink it on short legs so it never obscures an endpoint.
+	var badge := clampf(a.distance_to(b)*0.22, 5.0, 11.0)
+	draw_circle(middle,badge+1.4,PAPER)
+	draw_circle(middle,badge,ORANGE)
+	var tip := middle + direction*badge*0.58
+	var tail := middle - direction*badge*0.52
+	draw_line(tail,tip,Color.WHITE,2.0,true)
+	draw_polyline(PackedVector2Array([middle-direction*badge*0.05+normal*badge*0.47,tip,middle-direction*badge*0.05-normal*badge*0.47]), Color.WHITE,2.0,true)
 	var radius := clampf(k*0.7, 8.5, 13.0)
 	var font := get_theme_default_font()
 	var fs := clampi(roundi(radius*1.26), 12, 16)

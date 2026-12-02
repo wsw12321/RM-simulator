@@ -25,6 +25,13 @@ func _run() -> void:
 	await process_frame
 	game.hud.ghost_toggled.connect(func(_value: bool): toggles += 1)
 	game.hud.start_requested.connect(func(): starts += 1)
+	game.hud.map_button.grab_focus()
+	await _enter()
+	check(game.hud.atlas_open() and game.hud.atlas.leg == 0 and starts == 0, "focused map opens without starting")
+	await _press(KEY_RIGHT)
+	check(game.hud.atlas.leg == 1 and game.state.phase == State.Phase.READY, "keyboard previews a leg while stopped")
+	await _press(KEY_ESCAPE)
+	check(not game.hud.atlas_open() and game.hud.map_button.has_focus() and game == current_scene, "Escape closes only the map and returns focus")
 	game.hud.ghost_button.grab_focus()
 	await _enter()
 	check(toggles == 1 and game.ghost_enabled, "Enter activates focused ghost switch exactly once")
@@ -43,10 +50,13 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 func _enter() -> void:
+	await _press(KEY_ENTER)
+
+func _press(code: Key) -> void:
 	for down in [true, false]:
 		var key := InputEventKey.new()
-		key.keycode = KEY_ENTER
-		key.physical_keycode = KEY_ENTER
+		key.keycode = code
+		key.physical_keycode = code
 		key.pressed = down
 		Input.parse_input_event(key)
 		Input.flush_buffered_events()

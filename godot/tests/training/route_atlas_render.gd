@@ -34,7 +34,7 @@ func _run() -> void:
 		_check(atlas.title.text == hud.course_picker.name_label.text and not hud.start_button.is_visible_in_tree() and not hud.touch_pad.is_visible_in_tree(), "modal has correct localized title; no input below it")
 		for button in [atlas.next_button,atlas.prev_button,atlas.close_button]:
 			var r := _screen_rect(button)
-			_check(r.size.x >= 43.9 and r.size.y >= 43.9 and ready_rect.encloses(r), "chart action visible with 44px target")
+			_check(r.size.x >= 43.9 and r.size.y >= 43.9 and ready_rect.encloses(r), "course %d %s within chart / target: %s" % [i,button.name,r])
 		var size_px := _screen_rect(atlas.chart).size
 		_check(size_px.y >= 150 and size_px.x >= 400, "chart has an actual visible plot")
 		await _key(KEY_LEFT)
@@ -46,10 +46,17 @@ func _run() -> void:
 				await _key(KEY_RIGHT)
 			_check(atlas.leg == 3 and atlas.detail.text == "03  →  04", "first crossing direction")
 			await _capture("atlas-compact-zh-leg04")
-			for step in 5:
-				await _tap_screen(atlas.next_button)
+			var palette_one := await _cross_ink(atlas, game.course)
+			_check(palette_one.x > 0.25 and palette_one.y < 0.01, "first crossing leg is inked in the actual framebuffer")
+			var convert: Transform2D = root.get_final_transform() * atlas.chart.get_global_transform_with_canvas()
+			var gate_px: Vector2 = convert * atlas.chart.field_to_sheet(game.course.gates[8])
+			await _finger(0,gate_px,true)
+			await _finger(0,gate_px,false)
+			await _frames(3)
 			_check(atlas.leg == 8 and atlas.detail.text == "08  →  09", "second crossing direction")
 			await _capture("atlas-compact-zh-leg09")
+			var palette_two := await _cross_ink(atlas, game.course)
+			_check(palette_two.x < 0.01 and palette_two.y > 0.25, "second crossing reverses the highlighted pixels")
 		await _key(KEY_P)
 		await _key(KEY_R)
 		_check(atlas.visible and game.state.phase == State.Phase.READY and game.state.next_gate == 0 and game.state.elapsed == 0, "chart inspection is read-only")
@@ -85,6 +92,19 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.match_started, "return to stopped briefing")
 	_check(not FileAccess.file_exists(path), "preview and an abandoned practice created no course record")
 	_done()
+
+func _cross_ink(atlas: Control, course: Dictionary) -> Vector2:
+	await RenderingServer.frame_post_draw
+	var frame := root.get_texture().get_image()
+	var tr_chart: Transform2D = root.get_final_transform() * atlas.chart.get_global_transform_with_canvas()
+	var values := Vector2.ZERO
+	for i in [0,1]:
+		var leg := 3 if i == 0 else 8
+		var sample: Vector3 = course.gates[leg-1].lerp(course.gates[leg],0.28)
+		var xy: Vector2 = tr_chart * atlas.chart.field_to_sheet(sample)
+		var color := frame.get_pixelv(Vector2i(xy.round()))
+		values[i] = color.r - color.b
+	return values
 
 func _done() -> void:
 	for file in [path,lang_path]:
