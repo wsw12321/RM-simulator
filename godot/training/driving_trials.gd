@@ -25,6 +25,7 @@ var driver: CharacterBody3D
 var world: Node3D
 var camera: Camera3D
 var hud: CanvasLayer
+var crossover_art: CrossoverArt
 var gates: Array[Area3D] = []
 var gate_materials: Array[StandardMaterial3D] = []
 var gate_labels: Array[Label3D] = []
@@ -109,6 +110,7 @@ func _load_course() -> void:
 	_finish_report = TrialReport.empty()
 	_run_best_before = 0.0
 	hud.set_tutorial_mode(tutorial)
+	crossover_art = null
 	if world != null:
 		remove_child(world)
 		world.queue_free()
@@ -154,7 +156,8 @@ func _build_course() -> void:
 		_add_box(world, center + Vector3.UP * (size.y * 0.5 + 0.01), Vector3(size.x, 0.035, size.z), _material(Color("c9bea6")))
 	var bespoke_track: bool = course.id == CrossoverArt.COURSE_ID
 	if bespoke_track and DisplayServer.get_name() != "headless":
-		world.add_child(CrossoverArt.new().build(course))
+		crossover_art = CrossoverArt.new()
+		world.add_child(crossover_art.build(course))
 	var previous: Vector3 = course.spawn
 	for i in course.gates.size():
 		var point: Vector3 = course.gates[i]
@@ -231,11 +234,13 @@ func _on_display_changed() -> void:
 	_present_hud()
 
 func _refresh_gate_visuals() -> void:
+	if is_instance_valid(crossover_art):
+		crossover_art.select_leg(state.next_gate)
 	for i in gate_materials.size():
 		var is_next := i == state.next_gate and (not tutorial or lesson.step == Lesson.Step.GATES)
 		var color := Color("42e4ca") if is_next else Color("385266")
 		if i < state.next_gate:
-			color = Color("6ea797")
+			color = Color("37524f") if is_instance_valid(crossover_art) else Color("6ea797")
 		gate_materials[i].albedo_color = color
 		gate_materials[i].emission = color
 		if i >= gate_labels.size():
