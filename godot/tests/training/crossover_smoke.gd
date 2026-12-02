@@ -47,7 +47,7 @@ func _run() -> void:
 	await _running(game)
 	# Actually drive into the nearby final gate before the first checkpoint.
 	await _drive_to(game, game.course.gates[-1], 100)
-	_check(game.state.next_gate == 0 and game.records.best("crossover-v1") == 0.0, "native out-of-order final gate cannot finish or save a score")
+	_check(game.gates[-1].overlaps_body(game.driver) and game.state.next_gate == 0 and game.records.best("crossover-v1") == 0.0, "native out-of-order final gate cannot finish or save a score")
 	await _key(KEY_R)
 	_check(game.state.recoveries == 1 and game.driver.position.distance_to(game.course.spawn) < 0.1, "keyboard recovery returns to unearned start with a penalty")
 	_set_keys(Vector3.LEFT)
@@ -82,6 +82,8 @@ func _run() -> void:
 	await _frames()
 	await _tap(game.hud.course_picker.previous)
 	_check(game.course.id == "crossover-v1" and not game.test_input_enabled, "raw touch selector enters fourth course without test steering")
+	await _tap(game.hud.language_button)
+	_check(game.hud.course_picker.name_label.text == "04 / 交叉回环" and game.hud.status_label.text.contains("两次穿过中央交叉区"), "fourth route and driving hint localize without changing selection")
 	await _tap(game.hud.ghost_button)
 	await _tap(game.hud.start_button)
 	await _running(game)

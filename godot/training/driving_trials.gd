@@ -11,6 +11,7 @@ const Hud := preload("res://training/trial_hud.gd")
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const GhostVisual := preload("res://training/trial_ghost_visual.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
+const CrossoverArt := preload("res://training/crossover_track_art.gd")
 const TrialReport := preload("res://training/trial_report.gd")
 
 var state := State.new()
@@ -151,10 +152,14 @@ func _build_course() -> void:
 		var center: Vector3 = obstacle[0] + Vector3.UP * size.y * 0.5
 		_add_solid(center, size, Color("385063"), "Obstacle")
 		_add_box(world, center + Vector3.UP * (size.y * 0.5 + 0.01), Vector3(size.x, 0.035, size.z), _material(Color("c9bea6")))
+	var bespoke_track: bool = course.id == CrossoverArt.COURSE_ID
+	if bespoke_track and DisplayServer.get_name() != "headless":
+		world.add_child(CrossoverArt.new().build(course))
 	var previous: Vector3 = course.spawn
 	for i in course.gates.size():
 		var point: Vector3 = course.gates[i]
-		_add_route_marks(previous, point)
+		if not bespoke_track:
+			_add_route_marks(previous, point)
 		_build_gate(i, point)
 		previous = point
 	var pad := _disc(course.spawn + Vector3.UP * 0.035, 0.95, _material(Color("40a3bb")))
