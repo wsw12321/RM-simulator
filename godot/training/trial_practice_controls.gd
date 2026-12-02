@@ -31,6 +31,6 @@ func present(hud: CanvasLayer, state: RefCounted, free: bool, tutorial: bool) ->
 	hud.ghost_button.visible = not free
 	hud.title.text = copy("Free practice", "自由练习") if free else hud.tr("Driving trials")
 	if free:
-		hud.detail_label.text = copy("GATES %02d / %02d", "检查点 %02d / %02d") % [state.next_gate, state.gate_count]
+		hud.detail_label.text = copy("PRACTICE  %02d / %02d", "自由练习  %02d / %02d") % [state.next_gate, state.gate_count]
 		hud.start_button.text = copy("Start practice", "开始练习")
 		hud.recover_button.text = copy("Recover [R]", "复位 [R]")

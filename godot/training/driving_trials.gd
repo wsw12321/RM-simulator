@@ -336,7 +336,7 @@ func _practice_message() -> String:
 		State.Phase.PAUSED:
 			return PracticeControls.copy("Practice paused. Resume when ready.", "练习已暂停。准备好后继续。")
 		State.Phase.FINISHED:
-			return PracticeControls.copy("Course complete. Practice again or choose Timed trials. Nothing saved.", "路线已完成。可以再练一次或切换计时试炼。本次没有保存成绩。")
+			return PracticeControls.copy("Course complete. Practice again or choose Timed trials. No result saved.", "路线已完成。可以再练一次或切换计时试炼。本次没有保存成绩。")
 	return ""
 
 func _lesson_message() -> String:

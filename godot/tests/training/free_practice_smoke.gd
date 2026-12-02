@@ -75,6 +75,10 @@ func _run() -> void:
 	game.hud.start_button.release_focus()
 	await _key(KEY_ENTER)
 	_check(game.free_practice and game.state.phase == State.Phase.RUNNING and game.state.contacts == 0 and game.state.next_gate == 0, "restart preserves free mode and clears attempt")
+	await _drive_to(game, game.course.gates[0], 180)
+	_check(game.state.next_gate == 1, "native first gate earned before recovery")
+	await _key(KEY_R)
+	_check(game.driver.position.distance_to(game.course.gates[0]) < 0.2 and game.state.next_gate == 1 and game.state.penalty == 0, "recovery uses earned checkpoint without re-awarding it")
 	await _drive_keyboard(game)
 	_check_practice_finished(game, "keyboard")
 	await _capture("keyboard-finish")
@@ -101,13 +105,19 @@ func _run() -> void:
 	await _capture("zh-finish")
 	game._set_ghost_enabled(true)
 	_check(FileAccess.get_file_as_bytes(path) == before, "even attempted ghost setting cannot persist in practice")
+	for expected in ["flow-v1", "switchback-v1", "precision-v1"]:
+		await _tap(game.hud.course_picker.next)
+		_check(game.course.id == expected and game.state.phase == State.Phase.READY and game.free_practice, "native course choice keeps untimed: " + expected)
+		await _tap(game.hud.start_button)
+		await _drive_keyboard(game)
+		_check_practice_finished(game, expected)
 	await _tap(game.hud.back)
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.running, "practice exits to stopped match briefing")
 	_done()
 
 func _check_practice_finished(game: Node3D, source: String) -> void:
-	_check(game.state.phase == State.Phase.FINISHED and game.state.next_gate == 10, source + " drove all ten actual checkpoint Areas")
+	_check(game.state.phase == State.Phase.FINISHED and game.state.next_gate == game.course.gates.size(), source + " drove all selected course checkpoint Areas")
 	_check(game.state.elapsed == 0 and game.state.penalty == 0 and game.state.splits.is_empty(), source + " no time/penalty/splits recorded")
 	_check(game.capture.samples.is_empty() and game.ghost_track.is_empty() and not game.ghost.visible, source + " no ghost sampling/playback")
 	_check(game.finish_report.is_empty() and not game.hud.debrief_open() and not game.hud.review_button.visible, source + " no timed report or false medal")
@@ -221,7 +231,7 @@ func _capture(suffix: String) -> void:
 	if capture_dir.is_empty() or DisplayServer.get_name() == "headless":
 		return
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(capture_dir.path_join("practice-" + suffix + ".png"))
+	_check(root.get_texture().get_image().save_png(capture_dir.path_join("practice-" + suffix + ".png")) == OK, "save actual rendered frame " + suffix)
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1
