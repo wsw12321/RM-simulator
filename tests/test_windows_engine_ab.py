@@ -75,6 +75,27 @@ class WindowsEngineABTest(unittest.TestCase):
             self.assertEqual((root / "fixed-output").read_bytes(), b"payload")
             self.assertEqual(sorted(p.name for p in root.iterdir()), ["archive.zip", "fixed-output"])
 
+    def test_font_import_migration_requires_exact_new_engine_defaults(self):
+        original = "[remap]\nuid=unchanged\n[deps]\nsource_file=font.otf\n[params]\nhinting=1\n"
+        new_defaults = "modulate_color_glyphs=false\nkeep_rounding_remainders=true\n"
+        self.assertTrue(ab.font_migration_is_official_default_addition(original, original + new_defaults))
+        for changed in (
+            original + new_defaults.replace("true", "false"),
+            original.replace("hinting=1", "hinting=3") + new_defaults,
+            original.replace("uid=unchanged", "uid=changed") + new_defaults,
+            original + new_defaults + "other_default=true\n",
+            original + "modulate_color_glyphs=false\n",
+        ):
+            self.assertFalse(ab.font_migration_is_official_default_addition(original, changed))
+
+    def test_generated_metadata_cannot_be_new_source(self):
+        project = Path("godot")
+        hashes = {project / "a.gd": "somehash", project / "font.otf": "fontdigest"}
+        self.assertTrue(ab.generated_import_metadata("a.gd.uid", project, hashes))
+        self.assertTrue(ab.generated_import_metadata("font.otf.import", project, hashes))
+        self.assertFalse(ab.generated_import_metadata("new.gd", project, hashes))
+        self.assertFalse(ab.generated_import_metadata("new.gd.uid", project, hashes))
+
     def test_partial_variants_do_not_pass(self):
         self.assertEqual(ab.variant_status([]), "not_completed")
         self.assertEqual(ab.variant_status([{"failures": []}] * 4), "passed_headless_only")

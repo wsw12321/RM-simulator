@@ -23,8 +23,15 @@ diagnostic and its red result remain in [#35](https://github.com/wsw12321/RM-sim
   only the Windows x86-64 members are extracted. No drivers or SDKs installed.
 
 The new export uses the existing Windows preset of a separate, exact source
-checkout. Import/export runs against a disposable copy, with the original
-tracked files hashed and checked for any change. Both packages use the same
+checkout. Import/export runs against a disposable copy; the original checkout
+must stay clean before and after. The 4.8 rc1 importer can regenerate the one
+tracked generated font sidecar. The validator permits only addition of the two
+defaults documented in the [rc1 dynamic font importer](https://github.com/godotengine/godot/blob/7c97c297793ce4711679491d34693a5719a79ebe/editor/import/resource_importer_dynamic_font.cpp):
+`modulate_color_glyphs=false` and `keep_rounding_remainders=true`. Its exact
+before/after hashes and diff are captured. The actual font, every other
+tracked project file and all existing import settings are byte- or
+value-checked. Unexpected files outside the generated import cache fail.
+Both packages use the same
 two clean startup exits, keyboard focus (4 checks) and free practice (51
 checks), fixed FPS, dummy audio and a fresh profile for each process. Report
 stdout and engine logs independently; either can expose errors, while only

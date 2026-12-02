@@ -46,7 +46,7 @@ jobs:
           $artifact = Invoke-RestMethod -Headers $headers -Uri $uri
           $artifact | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\rm-ab-original-artifact.json"
           python -c "import json,pathlib,sys; sys.path.insert(0,'tools'); import windows_runtime_gate as g; g.verify_metadata(json.loads(pathlib.Path(r'$env:RUNNER_TEMP\rm-ab-original-artifact.json').read_text(encoding='utf-8-sig')))"
-      - name: Download exact existing #32 original, not a rebuild
+      - name: Download exact existing original artifact, not a rebuild
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}

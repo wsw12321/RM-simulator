@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import configparser
+import difflib
 import hashlib
 import json
 import os
@@ -33,6 +35,8 @@ ASSETS = {
 }
 SIGNAL = re.compile(r"Attempt to disconnect a nonexistent connection .*Signal: '(tree_entered|tree_exiting)'")
 COUNTS = {"DRIVING_KEYBOARD_FOCUS_OK": 4, "DRIVING_FREE_PRACTICE_OK": 51}
+FONT_IMPORT = "visual/type/pitwall-han.otf.import"
+RC_FONT_DEFAULTS = {"modulate_color_glyphs": "false", "keep_rounding_remainders": "true"}
 
 
 def sha(path, algorithm="sha256"):
@@ -106,14 +110,20 @@ def stage_toolchain(work, env):
     return editor_dir / (EDITOR_STEM + "_console.exe"), target / "windows_release_x86_64.exe"
 
 
-def stage_project(source, work):
-    def git(*arguments):
-        return subprocess.check_output(["git", "-C", str(source), *arguments], text=True, timeout=30).strip()
+def git(source, *arguments):
+    return subprocess.check_output(["git", "-C", str(source), *arguments], text=True, timeout=30).strip()
 
-    if git("rev-parse", "HEAD") != base.COMMIT or git("rev-parse", "HEAD^{tree}") != SOURCE_TREE:
+
+def verify_source_checkout(source):
+    if git(source, "rev-parse", "HEAD") != base.COMMIT or git(source, "rev-parse", "HEAD^{tree}") != SOURCE_TREE:
         raise ValueError("separate checkout is not the exact #32 source commit and tree")
+    if git(source, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("original exact-source checkout is not clean")
+
+
+def stage_project(source, work):
     archive = work / "project.zip"
-    git("archive", "--format=zip", "--output", str(archive), base.COMMIT, "godot")
+    git(source, "archive", "--format=zip", "--output", str(archive), base.COMMIT, "godot")
     destination = work / "project"
     destination.mkdir()
     hashes = {}
@@ -221,8 +231,85 @@ def exercise(exe, variant, output, version):
     return cases
 
 
+def import_config(text):
+    config = configparser.ConfigParser(interpolation=None, delimiters=("=",), strict=True)
+    config.optionxform = str
+    config.read_string(text)
+    if config.defaults() or set(config.sections()) != {"remap", "deps", "params"}:
+        raise ValueError("unexpected font importer sections")
+    return {section: dict(config[section]) for section in config.sections()}
+
+
+def font_migration_is_official_default_addition(original, current):
+    # Do not allow removal, replacement, or any other new key.
+    expected = import_config(original)
+    if RC_FONT_DEFAULTS.keys() & expected["params"].keys():
+        return False
+    expected["params"].update(RC_FONT_DEFAULTS)
+    return import_config(current) == expected
+
+
+def generated_import_metadata(relative, project, hashes):
+    for suffix in (".import", ".uid"):
+        if relative.endswith(suffix) and project / relative.removesuffix(suffix) in hashes:
+            return True
+    return False
+
+
+def verify_disposable_project(project, hashes, font_before, output, report, phase):
+    errors = []
+    for path, digest in hashes.items():
+        relative = path.relative_to(project).as_posix()
+        if path.is_file() and sha(path) == digest:
+            continue
+        if relative != FONT_IMPORT or phase == "editor-version" or not path.is_file() or path.stat().st_size > 8192:
+            errors.append("changed source file: " + relative)
+            continue
+        after = path.read_bytes()
+        before_text = font_before.decode("utf-8")
+        after_text = after.decode("utf-8")
+        delta = "".join(difflib.unified_diff(
+            before_text.splitlines(keepends=True), after_text.splitlines(keepends=True),
+            fromfile="pinned/" + FONT_IMPORT, tofile="disposable/" + FONT_IMPORT,
+        ))
+        (output / ("font-import-" + phase + ".log")).write_text(delta, encoding="utf-8")
+        activity = {
+            "path": relative, "before_sha256": digest, "after_sha256": sha(path), "diff": delta,
+            "font_sha256": hashes[project / relative.removesuffix(".import")],
+        }
+        report.setdefault("font_import_migration", {})[phase] = activity
+        try:
+            accepted = font_migration_is_official_default_addition(before_text, after_text)
+        except (ValueError, configparser.Error):
+            accepted = False
+        activity["official_defaults_only"] = accepted
+        if not accepted:
+            errors.append("font import generated settings changed beyond the two documented rc1 defaults")
+    generated = []
+    for path in project.rglob("*"):
+        relative = path.relative_to(project).as_posix()
+        if relative.startswith(".godot/") or not path.is_file() or path in hashes:
+            continue
+        if not generated_import_metadata(relative, project, hashes):
+            errors.append("new non-import project file: " + relative)
+        else:
+            generated.append(relative)
+    report["generated_metadata"] = sorted(generated)
+    return errors
+
+
 def build_candidate(source, work, output, report):
+    verify_source_checkout(source)
+    try:
+        return _build_candidate(source, work, output, report)
+    finally:
+        verify_source_checkout(source)
+        report["original_checkout_clean_before_and_after"] = True
+
+
+def _build_candidate(source, work, output, report):
     project, hashes = stage_project(source, work)
+    font_before = (project / FONT_IMPORT).read_bytes()
     report["source_file_count"] = len(hashes)
     report["official_assets"] = verified_assets(work)
     env = base.isolated_environment(work / "editor-userdata", scripted=False)
@@ -244,9 +331,7 @@ def build_candidate(source, work, output, report):
         errors = engine_checks(text, result)
         if RC_VERSION not in text and name == "editor-version":
             errors.append("unexpected editor version")
-        changed = [p.relative_to(project).as_posix() for p, digest in hashes.items() if not p.is_file() or sha(p) != digest]
-        if changed:
-            errors.append("tracked project files changed: " + ", ".join(changed))
+        errors.extend(verify_disposable_project(project, hashes, font_before, output, report, name))
         builds.append({"name": name, **result, "failures": errors})
         if errors:
             raise RuntimeError(f"candidate stopped at {name}: {', '.join(errors)}")
