@@ -67,6 +67,7 @@ func _build_floor() -> void:
     mesh.position.y = -0.18
     var coating := ShaderMaterial.new()
     coating.shader = TIDE_SURFACE if layout.id == &"tide_lock" else COURT_SHADER
+    coating.set_shader_parameter("half_extent", field * 0.5)
     mesh.material_override = coating
     _skin.add_child(mesh)
 
