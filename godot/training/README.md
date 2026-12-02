@@ -23,6 +23,7 @@ godot --path godot res://scenes/driving_trials.tscn
 - **Flow**：基础转弯和加减速；金牌 7.5 秒，银牌 11 秒。
 - **Switchback**：交错障碍和连续回转；金牌 12.5 秒，银牌 17 秒。
 - **Precision**：较窄通道；金牌 12 秒，银牌 16.5 秒。
+- **Crossover / 交叉回环**：绕过两座实体岛台，两次穿越中央交叉区；10 道检查点，金牌 15 秒，银牌 21 秒。根据当前发光编号选择方向，提前经过终点不会算完赛。
 - 点击 Start，三秒倒数后按编号依次通过发光检查点。不可跳点或重复刷点。
 - 成绩为驾驶用时加罚时。碰撞加 1 秒，同一持续挤压不会每帧计罚；再次碰撞有 1 秒冷却。主动复位加 3 秒，回到最近已通过检查点，尚未通过则回起点。
 - 暂停和窗口失去焦点会停止计时、清空控制输入。结束后成绩冻结。
@@ -67,11 +68,11 @@ godot --path godot res://scenes/driving_trials.tscn
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/smoke.gd
 ```
 
-预期 `DRIVING_TRIALS_OK checks=70 courses=3 native_physics=true`。测试包括：
+预期 `DRIVING_TRIALS_OK checks=84 courses=4 native_physics=true`。测试包括：
 
 - 倒数、暂停、顺序和重复检查点、罚时、成绩冻结、重开；
 - 本地最佳成绩持久化、较慢成绩和非法值处理；
-- 从真实场景入口加载后，三条路线逐一用实际物理移动完整走通，检查点信号来自 Godot 原生 Area3D；
+- 从真实场景入口加载后，四条路线逐一用实际物理移动完整走通，检查点信号来自 Godot 原生 Area3D；
 - 实际障碍阻挡、碰撞罚时、复位、跳点拒绝、镜头相对输入、焦点丢失暂停；
 - 三个旋转角度下的 HUD 安全取景区、独立双指摇杆与刹车、离场恢复主场景缩放。
 
@@ -83,7 +84,7 @@ Ghost 和分段时间另有入口级回归：
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost_smoke.gd
 ```
 
-预期 `DRIVING_GHOST_OK checks=55 courses=3`，真实走完三条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+预期 `DRIVING_GHOST_OK checks=65 courses=4`，真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
 
 驾驶入门入口级回归：
 
@@ -103,3 +104,12 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/training/debri
 检查三条赛道的真实用时与罚时、开跑时的对比基准和旧分段回退，另走通首跑、带罚时次跑、中文切换、640 × 360 上滑和回到赛场。带显示运行 UI 探针并设定 `RM_REVIEW_CAPTURES` 可输出实际渲染画面。
 
 尚未在 Android 真机/模拟器和 Windows 原生二进制上验收；此处的合成触屏事件测试不能替代设备验收。金银目标是当前关卡设计值，不是通过大量玩家测试校准的评级。
+
+
+第四路线还有真实主菜单、键盘和触屏的完整入口回归：
+
+```sh
+python tools/check_godot_probe.py --godot /path/to/godot-4.3 --script res://tests/training/crossover_smoke.gd --expect DRIVING_CROSSOVER_OK --fixed-fps 60
+```
+
+它从主场景的静止简报进入试炼，使用鼠标/键盘选择，再以真实 WASD 输入跑完 10 道 Area3D 检查点；返回主场景后再以 ScreenTouch / ScreenDrag 完成第二次驾驶。还覆盖乱序终点、实际撞墙、复位、重开、暂停、中文提示、旧路线纪录保留、个人影迹与复盘再次挑战。固定帧率测试记录的是实际物理仿真的累计驾驶时间，不是人类试玩速度或图形性能基准。CI 检查退出码、错误日志和成功标记。设置 `RM_CROSSOVER_CAPTURES` 并使用带图形的 Godot 可保存真实渲染帧。

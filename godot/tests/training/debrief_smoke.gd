@@ -25,7 +25,7 @@ func _run() -> void:
 	_rules()
 	await _entry_and_native_courses()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=3" % ["OK" if failures == 0 else "FAIL", checks, failures])
+	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=4" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 
 func _rules() -> void:
@@ -164,6 +164,16 @@ func _entry_and_native_courses() -> void:
 	_key(KEY_ESCAPE)
 	await process_frame
 	_check(not game.hud.debrief_open() and current_scene == game and game.finish_report == legacy, "first Escape dismisses only the modal, retaining the immutable result")
+	game.select_course(3)
+	game.start_run()
+	await _ready_to_drive(game)
+	await _drive_native(game)
+	var crossover: Dictionary = game.finish_report
+	_compare_with_native(game, crossover, "Crossover with ten native checkpoint times")
+	_check(crossover.get("gold_limit_ms") == 15000 and crossover.get("silver_limit_ms") == 21000, "new route reports its own medal thresholds")
+	_check(crossover.get("record_status") == "FIRST" and crossover.get("save_status") == "SAVED", "new route has independent first-record provenance")
+	_key(KEY_ESCAPE)
+	await process_frame
 	var before := FileAccess.get_file_as_bytes(path)
 	await _click(game.hud.tutorial_button)
 	_check(game.tutorial and game.finish_report.is_empty(), "entering practice dismisses old debrief")

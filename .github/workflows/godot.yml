@@ -195,6 +195,7 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/keyboard_focus_smoke.gd --expect DRIVING_KEYBOARD_FOCUS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/tutorial_smoke.gd --expect DRIVING_TUTORIAL_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/crossover_smoke.gd --expect DRIVING_CROSSOVER_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_smoke.gd --expect DRIVING_DEBRIEF_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_ui.gd --expect DRIVING_DEBRIEF_UI_OK --fixed-fps 60
