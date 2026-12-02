@@ -37,7 +37,7 @@ var right_slot: HBoxContainer
 var score_row: HBoxContainer
 var clock_stack: VBoxContainer
 var team_columns: Array[VBoxContainer] = []
-var team_footers: Array[HBoxContainer] = []
+var team_footers: Array[BoxContainer] = []
 var team_roles: Array[Label] = []
 var score_layout := MatchScoreLayout.new()
 var score_card: PanelContainer
@@ -198,7 +198,8 @@ func _team(parent: Control, team: int, color: Color) -> void:
 	state.hide()
 	column.add_child(state)
 	zone_labels.append(state)
-	var footer := UI.hbox(6)
+	var footer := BoxContainer.new()
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer.name = "HealthAndZone"
 	footer.hide()
 	column.add_child(footer)
@@ -404,7 +405,8 @@ func _layout() -> void:
 	_place_field_guide.call_deferred()
 
 func _place_field_guide() -> void:
-	if not is_instance_valid(field_guide):
+	# A deferred score-card resize can still be queued when the scene exits.
+	if not is_inside_tree() or not is_instance_valid(field_guide):
 		return
 	var gutter := float(frame.get_theme_constant("margin_left"))
 	var inverse := root.get_global_transform_with_canvas().affine_inverse()

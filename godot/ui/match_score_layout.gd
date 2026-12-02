@@ -13,7 +13,7 @@ var _notice: Control
 var _left: HBoxContainer
 var _right: HBoxContainer
 var _columns: Array[VBoxContainer]
-var _footers: Array[HBoxContainer]
+var _footers: Array[BoxContainer]
 var _roles: Array[Label]
 var _hp: Array[Label]
 var _zones: Array[Label]
@@ -22,7 +22,7 @@ var _wide_panel := UI.style(UI.INK, UI.STROKE, 15, 8)
 
 func bind(frame: Control, notice: Control, card: PanelContainer, row: HBoxContainer,
 		clock: VBoxContainer, left: HBoxContainer, right: HBoxContainer,
-		columns: Array[VBoxContainer], footers: Array[HBoxContainer],
+		columns: Array[VBoxContainer], footers: Array[BoxContainer],
 		roles: Array[Label], hp: Array[Label], zones: Array[Label]) -> void:
 	_frame = frame
 	_notice = notice
@@ -39,7 +39,8 @@ func bind(frame: Control, notice: Control, card: PanelContainer, row: HBoxContai
 
 func fit(compact: bool, compact_score: bool, width: float, physical_scale: float) -> void:
 	var narrow := width < 510.0
-	var side := 175 if not compact else (72 if compact_score and not narrow else 0)
+	var stacked_status := width < 440.0
+	var side := 175 if not compact else (80 if compact_score and not narrow else 0)
 	_left.visible = side > 0
 	_left.custom_minimum_size.x = side
 	_right.custom_minimum_size.x = side
@@ -54,12 +55,15 @@ func fit(compact: bool, compact_score: bool, width: float, physical_scale: float
 		var zone := _zones[i]
 		column.custom_minimum_size.x = (82 if narrow else 108) if compact_score else 105
 		role.visible = not compact_score
+		footer.vertical = stacked_status
+		footer.add_theme_constant_override("separation", 1 if stacked_status else 6)
 		footer.visible = compact_score
-		if compact_score and hp.get_parent() != footer:
-			hp.reparent(footer, false)
-			zone.reparent(footer, false)
-			zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if compact_score:
+			if hp.get_parent() != footer:
+				hp.reparent(footer, false)
+				zone.reparent(footer, false)
+			zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL if not stacked_status else Control.SIZE_FILL
+			zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if stacked_status else HORIZONTAL_ALIGNMENT_RIGHT
 		elif not compact_score and hp.get_parent() != column:
 			hp.reparent(column, false)
 			column.move_child(hp, role.get_index())
