@@ -122,12 +122,12 @@ CAD 地面组件沿 Y 的整体跨度约为 16,003 mm，包含可玩边线之外
 
 | 接口 | 说明 |
 |---|---|
-| `GET /api/field/meta` | 模式、构建 ID、`field.json` 全文、当前与默认对局 |
+| `GET /api/field/meta` | 模式、构建 ID、`field.json` 全文、默认阵容及同一时刻的当前阵容、状态和 `session_id` |
 | `GET /api/field/terrain` | `terrain.bin` 原始字节 |
 | `GET /api/field/state` | 当前全部机器人状态（观察者视角，不是机器人自己的感知） |
-| `POST /api/field/reset` | `{"robots":[{"id":"R1","team":"red","vehicle":"builtin:infantry_mecanum"},…]}`，每队至多 4 台；`vehicle` 是车库里的车辆 ID，可省略 |
+| `POST /api/field/reset` | `{"robots":[{"id":"R1","team":"red","vehicle":"builtin:infantry_mecanum"},…]}`，每队至多 4 台，可省略 `vehicle`。返回新对局的阵容、初始状态和 `session_id` |
 | `/api/field/vehicles…` | 车辆列表、参数表、校验、保存、删除，见 [VEHICLES.md](VEHICLES.md) |
-| `POST /api/field/step` | `{"ticks":1..200,"commands":{"R1":{…}}}`；指令保持到被替换 |
+| `POST /api/field/step` | `{"ticks":1..200,"commands":{"R1":{…}}}`，指令保持到被替换。可附带该局 `session_id`，过期时返回 409 并保持新局不变 |
 | `POST /api/field/probe` | `{"x":…,"y":…}`（米）→ 该处地形与区域 |
 
 指令格式（单位：米、弧度、秒）：

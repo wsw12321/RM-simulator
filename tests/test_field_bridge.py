@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -89,7 +90,9 @@ class Session(unittest.TestCase):
                {'robots': [{'id': 'a b', 'team': 'red'}]}, {'robots': [{'id': 'a', 'team': 'red'}, {'id': 'a', 'team': 'blue'}]},
                {'robots': [{'id': f'r{i}', 'team': 'red'} for i in range(5)]}, {'robots': [{'id': 1, 'team': 'red'}]},
                {'robots': [{'id': 'a', 'team': 'red', 'x': 1}]}, {'robots': ok['robots'], 'extra': 1},
-               {'robots': [{'id': 'a', 'team': 'red', 'vehicle': 5}]}, {'robots': [{'id': 'a', 'team': 'red', 'vehicle': 'x' * 65}]}]
+               {'robots': [{'id': 'a', 'team': 'red', 'vehicle': 5}]}, {'robots': [{'id': 'a', 'team': 'red', 'vehicle': 'x' * 65}]},
+               {'robots': [{'id': 'a\n', 'team': 'red'}]}, {'robots': [{'id': 'a', 'team': []}]},
+               {'robots': [{'id': 'a', 'team': {}}]}, {'robots': [{'id': 'a', 'team': None}]}]
         for case in bad:
             with self.assertRaises(bridge.FieldError, msg=case):
                 bridge.validate_session(case)
@@ -100,10 +103,43 @@ class Session(unittest.TestCase):
         self.assertEqual(meta['build'], bridge.build_id())
         self.assertEqual(meta['tick_hz'], 100)
         state = self.sim.state()
+        self.assertEqual(meta['state'], state)
+        self.assertRegex(meta['session_id'], r'^[0-9a-f]{32}$')
         self.assertEqual([r['id'] for r in state['robots']], ['R1', 'R2', 'B1', 'B2'])
         self.assertEqual(state['tick'], 0)
         for robot in state['robots']:
             self.assertEqual(robot['zones'], ['red_base' if robot['team'] == 'red' else 'blue_base'])
+
+    def test_reset_packets_are_owned_by_their_sessions(self):
+        initial = self.sim.meta()
+        reset = self.sim.reset_with_session({'robots': [{'id': 'R1', 'team': 'blue'}]})
+        self.assertNotEqual(initial['session_id'], reset['session_id'])
+        self.assertEqual(reset['state']['robots'][0]['team'], 'blue')
+        reset['session']['robots'][0]['team'] = 'red'
+        initial['default_session']['robots'][0]['id'] = 'alias'
+        initial['field']['size_mm'][0] = 0
+        meta = self.sim.meta()
+        self.assertEqual(meta['session']['robots'][0]['team'], 'blue')
+        self.assertEqual(meta['default_session']['robots'][0]['id'], 'R1')
+        self.assertEqual(meta['field']['size_mm'], [28000, 15000])
+        with self.assertRaises(bridge.FieldSessionChanged):
+            self.sim.step(1, {'R1': {}}, initial['session_id'])
+        self.assertEqual(self.sim.state(), reset['state'])
+        self.assertEqual(self.sim.step(1, {}, reset['session_id'])['tick'], 1)
+
+    def test_failed_engine_handshake_closes_child(self):
+        child = Mock()
+        child.call.side_effect = RuntimeError('no handshake')
+        with patch.object(bridge, '_Engine', return_value=child), tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, 'no handshake'):
+                bridge.FieldSim(garage_dir=tmp)
+        child.close.assert_called_once_with()
+
+    def test_closed_session_cannot_restart(self):
+        self.sim.close()
+        self.assertIsNone(self.sim.meta()['state'])
+        with self.assertRaisesRegex(RuntimeError, 'closed'):
+            self.sim.reset(bridge.DEFAULT_SESSION)
 
     def test_step_drives_and_is_deterministic(self):
         commands = {'R1': {'chassis': {'vx': 2.0, 'vy': 0.5, 'wz': 1.0}, 'gimbal': {'mode': 'angle', 'yaw': 1.0, 'pitch': 0.1}}}

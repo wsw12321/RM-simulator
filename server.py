@@ -497,11 +497,11 @@ def field_get(server, path):
 def field_post(server, path, data):
     sim = field_sim(server)
     if path == '/api/field/reset':
-        return {'state': sim.reset(data), 'session': sim.meta()['session']}
+        return sim.reset_with_session(data)
     if path == '/api/field/step':
-        if set(data) != {'ticks', 'commands'}:
-            raise ValueError('A field step needs exactly ticks and commands.')
-        return {'state': sim.step(data['ticks'], data['commands'])}
+        if not {'ticks', 'commands'} <= set(data) <= {'ticks', 'commands', 'session_id'}:
+            raise ValueError('A field step needs ticks and commands. It may also include session_id.')
+        return {'state': sim.step(**data)}
     if path.startswith('/api/field/vehicles/'):
         action = path.rsplit('/', 1)[1]
         if action == 'get':

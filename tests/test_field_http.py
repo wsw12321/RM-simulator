@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Local HTTP contract of the official-field endpoints (/api/field/*)."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import sys
@@ -65,6 +66,31 @@ class FieldHttp(unittest.TestCase):
         self.assertEqual([r['id'] for r in out['state']['robots']], ['solo'])
         self.assertEqual(out['state']['tick'], 0)
 
+    def test_session_token_and_concurrent_reset_responses(self):
+        def reset(team):
+            status, packet = call('/api/field/reset', {'robots': [{'id': 'R1', 'team': team}]})
+            self.assertEqual(status, 200, packet)
+            self.assertEqual(packet['session']['robots'][0]['team'], team)
+            self.assertEqual(packet['state']['robots'][0]['team'], team)
+            return packet['session_id']
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tokens = set(pool.map(reset, ('red', 'blue') * 4))
+        self.assertEqual(len(tokens), 8)
+        status, snapshot = call('/api/field/meta')
+        self.assertEqual(status, 200, snapshot)
+        self.assertEqual(snapshot['state']['robots'][0]['team'], snapshot['session']['robots'][0]['team'])
+        self.assertIn(snapshot['session_id'], tokens)
+        stale = next(token for token in tokens if token != snapshot['session_id'])
+        step = {'ticks': 1, 'commands': {'R1': {}}, 'session_id': stale}
+        status, rejected = call('/api/field/step', step)
+        self.assertEqual(status, 409, rejected)
+        self.assertTrue(rejected['resync_required'])
+        self.assertEqual(call('/api/field/state')[1], snapshot['state'])
+        for invalid in (None, 0, [], '', snapshot['session_id'] + '\n'):
+            self.assertEqual(call('/api/field/step', {**step, 'session_id': invalid})[0], 400)
+        self.assertEqual(call('/api/field/step', {**step, 'session_id': snapshot['session_id']})[1]['state']['tick'], 1)
+
     def test_vehicles_and_garage(self):
         status, listing = call('/api/field/vehicles')
         self.assertEqual(status, 200, listing)
@@ -119,6 +145,7 @@ class FieldHttp(unittest.TestCase):
                            ('/api/field/step', {'ticks': 1, 'commands': {'ghost': {}}}),
                            ('/api/field/step', {'ticks': 1, 'commands': {'R1': {'fire': True}}}),
                            ('/api/field/reset', {'robots': [{'id': 'x', 'team': 'green'}]}),
+                           ('/api/field/reset', {'robots': [{'id': 'x', 'team': []}]}),
                            ('/api/field/probe', {'x': 1}), ('/api/field/probe', {'x': 'a', 'y': 1})]:
             status, out = call(path, body)
             self.assertEqual(status, 400, (path, body, out))
