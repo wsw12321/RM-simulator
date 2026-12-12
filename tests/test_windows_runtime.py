@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import os
 import subprocess
+import stat
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import check_windows_runtime as qa
+from release.release_assets import GODOT_FILES, GODOT_SUMS
 
 
 BANNER = "Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org\n"
@@ -24,7 +26,7 @@ class PackageTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.bundle = self.root / "bundle"
         self.bundle.mkdir()
-        for name in qa.GODOT_FILES:
+        for name in GODOT_FILES:
             (self.bundle / name).write_bytes(b"same-run package contents")
         self.exe = self.root / qa.EXE
         self.make_zip([(qa.EXE, (self.bundle / qa.EXE).read_bytes())])
@@ -33,7 +35,7 @@ class PackageTests(unittest.TestCase):
         with zipfile.ZipFile(self.bundle / qa.ARCHIVE, "w") as archive:
             for name, payload in entries:
                 archive.writestr(name, payload)
-        manifest = self.bundle / qa.GODOT_SUMS
+        manifest = self.bundle / GODOT_SUMS
         manifest.write_text("".join(f"{qa.hash_file(path)}  {path.name}\n"
                                      for path in sorted(self.bundle.iterdir()) if path != manifest),
                             encoding="ascii")
@@ -60,9 +62,18 @@ class PackageTests(unittest.TestCase):
             qa.stage_windows_executable(self.bundle, self.exe)
         self.assertFalse(self.exe.exists())
 
+    def test_nonregular_zip_member_is_rejected(self):
+        link = zipfile.ZipInfo(qa.EXE)
+        link.create_system = 3
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        self.make_zip([(link, (self.bundle / qa.EXE).read_bytes())])
+        with self.assertRaisesRegex(ValueError, "must be a regular"):
+            qa.stage_windows_executable(self.bundle, self.exe)
+        self.assertFalse(self.exe.exists())
+
     def test_extra_artifact_path_is_rejected(self):
         (self.bundle / "unexpected.exe").touch()
-        with self.assertRaisesRegex(ValueError, "unexpected file set"):
+        with self.assertRaisesRegex(ValueError, "Invalid Godot asset set"):
             qa.stage_windows_executable(self.bundle, self.exe)
 
 

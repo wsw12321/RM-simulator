@@ -51,6 +51,19 @@ def verify_checksums(manifest, expected):
     for name, digest in entries.items():
         if hash_file(manifest.parent / name) != digest:
             raise ValueError(f"Checksum mismatch: {name}")
+    return entries
+
+
+def verify_godot_bundle(godot):
+    """Return digests only after validating the expected Godot artifact set."""
+    real_dir(godot)
+    required = GODOT_FILES | {GODOT_SUMS}
+    names = {path.name for path in godot.iterdir()}
+    missing = required - names
+    unexpected = names - (required | {GODOT_IDSIG})
+    if missing or unexpected:
+        raise ValueError(f"Invalid Godot asset set (missing {sorted(missing)!r}; unexpected {sorted(unexpected)!r})")
+    return verify_checksums(godot / GODOT_SUMS, names - {GODOT_SUMS})
 
 
 def read_payload(staged, has_godot):
@@ -80,14 +93,7 @@ def read_payload(staged, has_godot):
     godot = staged / "godot"
     godot_count = 0
     if has_godot:
-        real_dir(godot)
-        required = GODOT_FILES | {GODOT_SUMS}
-        names = {path.name for path in godot.iterdir()}
-        missing = required - names
-        unexpected = names - (required | {GODOT_IDSIG})
-        if missing or unexpected:
-            raise ValueError(f"Invalid Godot asset set (missing {sorted(missing)!r}; unexpected {sorted(unexpected)!r})")
-        verify_checksums(godot / GODOT_SUMS, names - {GODOT_SUMS})
+        names = set(verify_godot_bundle(godot)) | {GODOT_SUMS}
         payload.extend(godot / name for name in sorted(names))
         godot_count = len(names)
     elif godot.exists() or godot.is_symlink():

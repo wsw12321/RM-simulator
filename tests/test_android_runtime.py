@@ -1,6 +1,7 @@
 from itertools import count
 from pathlib import Path
 import hashlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,23 @@ class RuntimeTests(unittest.TestCase):
         for bad in (b"error:", png_header(720, 1280), png_header(1280, 720)[:-3]):
             with self.assertRaises(runtime.RuntimeFailure):
                 runtime.screen_size(bad)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("sha256sum"), "requires Linux emulator tools")
+    def test_emulator_preflights_digest_before_needing_sdk(self):
+        runner = Path(runtime.__file__).parent / "run_android_emulator_probe.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            apk = root / "preview.apk"
+            apk.write_bytes(b"preview fixture")
+            for bad, reason in (("", "Expected a SHA-256 digest"), ("0" * 64, "does not match")):
+                with self.subTest(bad=bad):
+                    result = subprocess.run(
+                        ["bash", str(runner), str(apk), bad, str(root / "report")],
+                        capture_output=True, text=True, timeout=5,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(reason, result.stderr)
+                    self.assertFalse((root / "report").exists())
 
     @patch.object(runtime.subprocess, "run")
     def test_adb_uses_explicit_device_and_install_error_is_visible(self, run):

@@ -9,6 +9,19 @@ fi
 apk="$1"
 digest="$2"
 report="$3"
+if [[ ! "$digest" =~ ^[[:xdigit:]]{64}$ ]]; then
+  echo "Expected a SHA-256 digest before starting the emulator" >&2
+  exit 2
+fi
+if [[ -L "$apk" || ! -s "$apk" || ! -f "$apk" ]]; then
+  echo "Expected an ordinary APK file before starting the emulator" >&2
+  exit 1
+fi
+actual="$(sha256sum < "$apk")"
+if [[ "${actual%% *}" != "${digest,,}" ]]; then
+  echo "APK does not match the supplied SHA-256" >&2
+  exit 1
+fi
 tools_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to a prepared SDK}}"
 image="system-images/android-34/google_apis/x86_64"
