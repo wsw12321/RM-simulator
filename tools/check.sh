@@ -41,6 +41,13 @@ python3 -m py_compile tests/test_growth_catalog_crosscheck.py
 python3 tests/test_growth_catalog_crosscheck.py
 python3 -m py_compile match_lab/*.py tests/test_match_lab.py
 python3 tests/test_match_lab.py
+python3 -m py_compile field_sim/*.py tests/test_field_bridge.py tests/test_field_http.py tests/test_field_garage.py
+python3 tests/test_field_bridge.py
+python3 tests/test_field_garage.py
+node --check web/field.js
+node --check web/garage.js
+node --check tests/field_browser_smoke.cjs
+node --check tests/garage_browser_smoke.cjs
 node --check web/roster-profiles.js
 node --check tests/sourced_profiles_ui_handlers.cjs
 node --check web/roster.js
@@ -59,9 +66,16 @@ node --check tests/objective_ui_handlers.cjs
 node --check tests/objective_browser_smoke.cjs
 python3 tests/test_bridge_unit.py
 PORT="${TEST_PORT:-18765}"
-python3 server.py --port "$PORT" > build/check-server.log 2>&1 &
+# Saved vehicles of the test server go to a throw-away directory, never to user_data/.
+CHECK_DATA_DIR=$(mktemp -d "$PWD/build/check-user-data.XXXXXXXX")
+RMUC_DATA_DIR="$CHECK_DATA_DIR" python3 server.py --port "$PORT" > build/check-server.log 2>&1 &
 PID=$!
-trap 'kill "$PID" 2>/dev/null || true' EXIT
+cleanup_field_tests() {
+    kill "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+    rm -r -- "$CHECK_DATA_DIR"
+}
+trap cleanup_field_tests EXIT
 # Readiness, not a fixed sleep: concurrent native builds can delay Python startup.
 if ! python3 - "$PORT" "$PID" <<'PY_READY'
 import os, sys, time, urllib.error, urllib.request
@@ -105,6 +119,7 @@ node tests/tactical_ui_handlers.cjs "http://127.0.0.1:$PORT"
 
 python3 tests/test_roster_http.py "$PORT"
 python3 tests/test_lab_http.py "$PORT"
+python3 tests/test_field_http.py "$PORT"
 node tests/roster_ui_handlers.cjs "http://127.0.0.1:$PORT"
 
 python3 tests/test_sourced_profiles_http.py "$PORT"

@@ -30,7 +30,7 @@
 
 ## 开发计划
 
-下一阶段的三项工作——官方场地 1:1 复刻模拟、车辆参数配置化与车库、机器人对外感知 / 控制接口——见 [docs/PLAN.md](docs/PLAN.md)。
+场地与车辆配置的实现进度、验证范围和后续计划见 [docs/PLAN.md](docs/PLAN.md)。
 
 ## 启动旧版实验工具
 
@@ -72,6 +72,27 @@ Linux 与 Windows 下静态链接，生成可复现的 `dist/*.tar.gz`（Windows
 未提交的修改不会进包。推送 `v*` 标签后，[`.github/workflows/release.yml`](.github/workflows/release.yml)
 在 Linux、macOS 与 Windows 上执行同一脚本（以 Python 3.10 运行冒烟测试）并发布 GitHub Release。
 也可以在 GitHub 网页的 Releases → Draft a new release 里新建 `v*` 标签并发布，工作流会把三个包附加到这个 Release 上。
+
+## 场地驾驶与车辆配置
+
+打开 `http://127.0.0.1:8765/field.html`，进入 [RMUC 2027 场地驾驶](field_sim/README.md)。
+这是独立的本机模式，按手册标注的 28 m × 15 m 范围使用官方参考模型提取的分层地形。
+
+- 场地由官方开源 STEP 模型 `RMUC2027_V1.0.0.stp` 提取成 20 mm 网格的分层高度场（28 m × 15 m，含 1.5° 地面倾斜、
+  梯形高地、中央高地、公路与起伏路段、三条隧道、三级台阶、堡垒、基地 / 前哨站 / 能量机关等道具占位），
+  部分尺寸和高度与规则手册第 4 章核对。38 个增益点区域据手册图 5-23 近似描取。
+  场地数据的[来源与使用说明](field_sim/field/rmuc2027_v1/NOTICE.md)随仓库和旧版工具包提供。
+- 机器人沿高度场行驶：坡道可爬，超过越障高度的台阶是墙，可从台地边缘驶下或飞坡落地，
+  隧道按车高判断能否穿过，也可以从上面跨过。地形提供线段遮挡查询，模式当前没有战斗。
+- 底盘加速度、功率与缓冲能量（接入 `limits_v1` 的断电规则）、自稳云台是明确标注的 2.5 维工程模型，不是官方数据。
+
+**车辆配置与车库**（`http://127.0.0.1:8765/garage.html`，说明见 [field_sim/VEHICLES.md](field_sim/VEHICLES.md)）：
+底盘、云台、发射机构、装甲、相机与激光雷达共 60 项参数加装甲布局都可以配置，带单位、范围和默认值；
+自带 7 辆内置默认车（麦轮 / 全向轮 / 平衡 / 越障 / 低矮步兵、重装、哨兵）。配好的整车保存在本机 `user_data/vehicles/`，
+重启后仍在，开局时按出场位置直接选用。血量、热量、功率上限不能随意填写，由兵种和规则选择按手册查表得到。
+
+本模式还没有完整赛事规则、物理场地验收或机器人对外接口。
+提取工具在 [`tools/field_extract/`](tools/field_extract/)，仅重新生成地形数据时需要。
 
 ## 新增：2027 规则全流程实验对局与 9 个规则模块
 
@@ -212,6 +233,7 @@ python3 server.py                            # 浏览器打开 http://127.0.0.1:
 - `combat_mode/`：独立过滤观测的双机策略 SDK、原生包装器和隔离接口；`web/combat.html` 是对应界面。
 - `src/cli.cpp`：本地行协议适配器。
 - `src/wasm.cpp`, `tools/build_wasm.sh`：实验性 Emscripten C ABI 构建入口。**未编译 WASM、未接入浏览器传输、未做跨目标一致性测试。**
+- `field_sim/` 包含驾驶仿真的场地数据、C++ 引擎与本机桥接。`web/field.html` 是驾驶入口，`tools/field_extract/` 提供场地提取工具。
 - `server.py`：仅本机 HTTP 服务、严格输入验证、候选引擎事务式回放导入。
 - `web/`：中文 Canvas 2D 界面，不计算官方规则或权威伤害。
 - `tests/`：原生核心、HTTP、桥接单元、DOM 控制逻辑和真实浏览器测试脚本。

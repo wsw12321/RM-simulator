@@ -51,6 +51,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = 'rmuc-tactics-lab'
 EXCLUDE = ['.github', 'MANIFEST.sha256']  # the manifest is replaced by SHA256SUMS, which also covers binaries
 MANUAL = 'docs/rules/*.pdf'
+FIELD_NOTICE = 'field_sim/field/rmuc2027_v1/NOTICE.md'
 WINDOWS = platform.system() == 'Windows'
 EXE = '.exe' if WINDOWS else ''
 LAUNCHER = 'start.bat' if WINDOWS else 'start.sh'
@@ -232,6 +233,9 @@ def smoke_test(archive, top):
                if sha256(pkg / line.split('  ', 1)[1]) != line.split('  ', 1)[0]]
         if bad:
             raise SystemExit(f'smoke: SHA256SUMS mismatch: {bad[:3]}')
+        raw_step_included = any(p.name.casefold() == 'rmuc2027_v1.0.0.stp' for p in pkg.rglob('*'))
+        if not (pkg / FIELD_NOTICE).is_file() or raw_step_included:
+            raise SystemExit('smoke: ship the sampled field and its notice without the original STEP')
 
         port = free_port()
         # start.bat expands %PYTHON% unquoted, so a path with spaces needs its own quotes.
@@ -249,14 +253,17 @@ def smoke_test(archive, top):
                     if time.monotonic() > deadline:
                         raise SystemExit('smoke: server did not answer within 20 s')
                     time.sleep(0.2)
-            for page in ['/', '/lab.html', '/roster.html', '/tactical.html', '/combat.html', '/layered.html', '/arena.html']:
+            for page in ['/', '/field.html', '/garage.html', '/lab.html', '/roster.html', '/tactical.html', '/combat.html', '/layered.html', '/arena.html']:
                 call(port, page)
             # Each first call starts that mode's native engine and checks binary build ID against the sources.
             for path in ['/api/state', '/api/objective/state', '/api/layered/state', '/api/combat/state',
-                         '/api/tactical/state', '/api/roster/state', '/api/roster/profiles/catalog']:
+                         '/api/tactical/state', '/api/roster/state', '/api/roster/profiles/catalog', '/api/field/state', '/api/field/vehicles']:
                 data = json.loads(call(port, path))
                 if 'error' in data:
                     raise SystemExit(f'smoke: {path}: {data["error"]}')
+            field = json.loads(call(port, '/api/field/meta'))['field']
+            if hashlib.sha256(call(port, '/api/field/terrain')).hexdigest() != field['terrain']['sha256']:
+                raise SystemExit('smoke: served terrain does not match the packaged field')
             example = json.loads(call(port, '/api/lab/example'))
             lab = json.loads(call(port, '/api/lab/run', {'config': example, 'frame_every': 0}))
             if 'error' in lab:
@@ -271,7 +278,7 @@ def smoke_test(archive, top):
             result = subprocess.run([sys.executable, *cmd], cwd=pkg, env=env, capture_output=True, text=True, **TEXT)
             if result.returncode:
                 raise SystemExit(f'smoke: {" ".join(cmd)} failed:\n{result.stdout}{result.stderr}')
-    log(f'smoke test passed: server {meta.get("build", "")[:12] or "ok"}, 7 pages, 7 native engines, rules lab run, 3 CLIs')
+    log(f'smoke test passed: server {meta.get("build", "")[:12] or "ok"}, 9 pages, 8 native engines, field data and garage listing, rules lab run, 3 CLIs')
 
 
 def main():
