@@ -42,8 +42,73 @@ const { chromium } = require('playwright');
   check(Math.abs(probed - 800) <= 3, `probe shows the 800 mm high point (${probed})`);
   check((await page.textContent('#p-zones')).includes('red_high_point'), 'probe shows the zone');
   await page.click('#play');
-  check(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
   if (shot) await page.screenshot({ path: shot, fullPage: true });
+
+  const status = () => page.textContent('#status');
+  const state = async () => (await page.request.get(`${base}/api/field/state`)).json();
+  const untilStatus = (text) => page.waitForFunction((value) => document.querySelector('#status').textContent.startsWith(value), text);
+  await page.click('#reset');
+  await untilStatus('已重置');
+  await page.selectOption('#robot', 'R2');
+  await page.selectOption('#robot', 'B1');
+  await page.selectOption('#robot', 'R1');
+  check((await state()).tick === 0, 'changing the selected vehicle while paused does not advance time');
+
+  // Delay only the first step and ensure reset waits for the response.
+  let enterStep, resumeStep;
+  const stepStarted = new Promise((resolve) => { enterStep = resolve; });
+  const finishStep = new Promise((resolve) => { resumeStep = resolve; });
+  let stepRequests = 0, resetRequests = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/field/reset')) resetRequests++;
+  });
+  await page.route('**/api/field/step', async (route) => {
+    if (++stepRequests === 1) {
+      enterStep();
+      await finishStep;
+    }
+    await route.continue();
+  });
+  await page.click('#play');
+  await stepStarted;
+  await page.click('#apply');
+  check(await page.locator('#play').isDisabled(), 'play disabled while reset waits');
+  check(await page.locator('#reset').isDisabled(), 'both reset controls wait for the in-flight step');
+  check(await page.locator('#robot').isDisabled(), 'vehicle selection disabled during reset');
+  check(resetRequests === 0, 'reset request did not race the in-flight step');
+  resumeStep();
+  await untilStatus('已重置');
+  check(resetRequests === 1, 'one reset request');
+  check((await state()).tick === 0, 'reset state and displayed state agree');
+  check((await page.textContent('#f-time')).includes('tick 0'), 'stale step response did not overwrite the reset telemetry');
+  await page.unroute('**/api/field/step');
+
+  // Replace the underlying session while this page is paused. Retrying an old
+  // step must not advance the new run, even when the new robot has the same ID.
+  const replacement = await page.request.post(`${base}/api/field/reset`, {
+    headers: { 'X-Sandbox-Client': '1' }, data: { robots: [{ id: 'R1', team: 'blue' }] },
+  });
+  check(replacement.ok(), 'second client can reset the local session');
+  await page.click('#play');
+  await untilStatus('对局已在其他页面重置');
+  check((await state()).tick === 0, 'old browser did not advance the new match');
+  check(await page.locator('#play').isDisabled(), 'start disabled pending sync');
+  await page.click('#refresh');
+  await untilStatus('已连接');
+  check((await page.locator('#robot option').count()) === 1, 'one robot listed after sync');
+  check((await page.textContent('#sel-id')).includes('蓝方'), 'same ID uses newly synced team');
+  await page.click('#play');
+  await page.waitForFunction(() => !document.querySelector('#f-time').textContent.endsWith('tick 0'));
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await untilStatus('页面失去焦点');
+  check((await page.textContent('#play')).includes('开始'), 'window focus loss stops the simulation');
+  await page.click('#reset');
+  await untilStatus('已重置');
+  check((await status()).startsWith('已重置'), 'manual reset remains available after recovery');
+  // Return the shared test server to its normal starting lineup.
+  const meta = await (await page.request.get(`${base}/api/field/meta`)).json();
+  await page.request.post(`${base}/api/field/reset`, { headers: { 'X-Sandbox-Client': '1' }, data: meta.default_session });
+  check(errors.filter((e) => !e.includes('409')).length === 0, `no unexpected page errors: ${errors.join(' | ')}`);
   await browser.close();
   console.log('PASS field browser smoke');
 })().catch((e) => { console.error(String(e)); process.exit(1); });

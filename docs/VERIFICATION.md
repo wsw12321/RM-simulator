@@ -1390,3 +1390,10 @@ The reference value in figure 4-35 section A is 260 mm of headroom over a
 other sampled locations, whose roofed cells have 249 mm minima and 250 mm
 medians. These are aggregate samples of approximate zones. No physical
 field geometry or whole-venue construction tolerance was verified.
+
+Browser follow-up tests switched between three vehicles while paused and
+observed no simulation ticks. They delayed an actual step request and verified
+that both reset controls waited, then checked that the displayed state and engine
+both stayed at tick zero after reset. A second client reset using the same robot
+ID on the other team. The stale browser stopped on the session mismatch,
+explicit sync loaded the new team and lineup, and window blur paused the run.

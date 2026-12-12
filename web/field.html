@@ -20,10 +20,11 @@
       车库参数会改变车辆的速度、越障能力和隧道通行条件。适合比较本机仿真中的驾驶表现，实际赛场以手册和现场为准。</p>
   </section>
   <section class="toolbar">
-    <button class="primary" id="play">▶ 开始</button>
-    <button id="reset">↻ 重置</button>
-    <label>操控机器人 <select id="robot"></select></label>
-    <label class="check"><input type="checkbox" id="gimbal-frame"> 相对云台方向行驶</label>
+    <button class="primary" id="play" disabled>▶ 开始</button>
+    <button id="reset" disabled>↻ 重置</button>
+    <button id="refresh">同步当前场地</button>
+    <label>操控机器人 <select id="robot" disabled></select></label>
+    <label class="check"><input type="checkbox" id="gimbal-frame" disabled> 相对云台方向行驶</label>
     <label class="check"><input type="checkbox" id="show-zones" checked> 显示增益点</label>
     <label class="check"><input type="checkbox" id="show-labels"> 区域名称</label>
     <span class="status" id="status" role="status" aria-live="polite">正在连接本机引擎…</span>
@@ -39,8 +40,8 @@
         <h3>对局设置 <small>每队至多 4 台</small></h3>
         <table class="lineup"><tbody id="lineup"></tbody></table>
         <div class="lineup-actions">
-          <button id="add-red">＋红方</button><button id="add-blue">＋蓝方</button>
-          <button class="primary" id="apply">应用并重置</button>
+          <button id="add-red" disabled>＋红方</button><button id="add-blue" disabled>＋蓝方</button>
+          <button class="primary" id="apply" disabled>应用并重置</button>
         </div>
         <p class="hint">车辆来自<a href="garage.html">车库</a>：内置默认车辆和你保存的车辆。</p>
       </section>
