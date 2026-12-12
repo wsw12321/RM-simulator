@@ -109,6 +109,18 @@ class ReleaseAssetsTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Unexpected checksum coverage or duplicate", result.stderr)
 
+    def test_godot_bundle_prevalidates_checksum_paths_for_platform_diagnostics(self):
+        original = release.verify_godot_bundle(self.godot)
+        self.assertEqual(set(original), release.GODOT_FILES)
+        for name, digest in original.items():
+            self.assertEqual(digest, release.hash_file(self.godot / name))
+        sums = self.godot / release.GODOT_SUMS
+        sums.write_text(sums.read_text().replace("  ", "  outside/", 1))
+        with patch.object(release, "hash_file") as read_file:
+            with self.assertRaisesRegex(ValueError, "Unexpected checksum coverage"):
+                release.verify_godot_bundle(self.godot)
+            read_file.assert_not_called()
+
     def test_extra_legacy_file_or_godot_symlink_is_not_published(self):
         junk = self.stage / "legacy/linux-x86_64/unexpected.txt"
         junk.write_text("no")

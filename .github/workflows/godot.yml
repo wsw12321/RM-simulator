@@ -406,9 +406,15 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/android-package"
-          sha256sum --check SHA256SUMS.txt
           apk=rmuc-tactics-lab-godot-android-arm64.apk
-          digest="$(awk -v name="$apk" '$2 == name { print $1 }' SHA256SUMS.txt)"
+          digest="$(PYTHONPATH="$GITHUB_WORKSPACE/tools" python3 - "$apk" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          from release.release_assets import verify_godot_bundle
+
+          print(verify_godot_bundle(Path.cwd())[sys.argv[1]])
+          PYTHON
+          )"
           "$GITHUB_WORKSPACE/tools/run_android_emulator_probe.sh" \
             "$PWD/$apk" "$digest" "$RUNNER_TEMP/android-runtime"
 

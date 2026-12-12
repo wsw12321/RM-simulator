@@ -9,13 +9,14 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
 import zipfile
 
 from check_godot_probe import ANSI_ESCAPE, validate_output
-from release.release_assets import GODOT_FILES, GODOT_IDSIG, GODOT_SUMS, hash_file, verify_checksums
+from release.release_assets import hash_file, verify_godot_bundle
 
 EXE = "rmuc-tactics-lab-godot-windows-x86_64.exe"
 ARCHIVE = "rmuc-tactics-lab-godot-windows-x86_64.zip"
@@ -33,25 +34,23 @@ CASES = {
 
 
 def stage_windows_executable(bundle: Path, destination: Path) -> dict[str, str]:
-    if bundle.is_symlink() or not bundle.is_dir():
-        raise ValueError("Godot build artifact is not an ordinary directory")
-    names = {path.name for path in bundle.iterdir()}
-    required = GODOT_FILES | {GODOT_SUMS}
-    if not required <= names or not names <= required | {GODOT_IDSIG}:
-        raise ValueError("unexpected file set in the Godot build artifact")
-    verify_checksums(bundle / GODOT_SUMS, names - {GODOT_SUMS})
+    checksums = verify_godot_bundle(bundle)
     reference = bundle / EXE
-    exe_hash = hash_file(reference)
+    exe_hash = checksums[EXE]
     with zipfile.ZipFile(bundle / ARCHIVE) as archive:
         items = archive.infolist()
         if len(items) != 1 or items[0].filename != EXE or items[0].file_size != reference.stat().st_size:
             raise ValueError("Windows ZIP must contain exactly one matching game executable")
+        member = items[0]
+        unix_type = stat.S_IFMT(member.external_attr >> 16) if member.create_system == 3 else 0
+        if unix_type not in (0, stat.S_IFREG) or member.flag_bits & 1 or member.external_attr & 0x10:
+            raise ValueError("Windows ZIP executable must be a regular, unencrypted file")
         # Extract to our own exact temporary path. Never extract archive-provided paths.
-        with archive.open(items[0]) as source, destination.open("xb") as out:
+        with archive.open(member) as source, destination.open("xb") as out:
             shutil.copyfileobj(source, out)
     if hash_file(destination) != exe_hash:
         raise ValueError("Windows ZIP executable differs from the same-run standalone executable")
-    return {"exe_sha256": exe_hash, "zip_sha256": hash_file(bundle / ARCHIVE)}
+    return {"exe_sha256": exe_hash, "zip_sha256": checksums[ARCHIVE]}
 
 
 def inspect_logs(stdout: str, engine_log: str, exit_code: int, marker: str) -> list[str]:
@@ -143,7 +142,7 @@ def main(argv=None) -> int:
                 report["cases"].append(run_case(exe, temp, out, name, args.timeout))
         if all(case["status"] == "passed" for case in report["cases"]):
             report["status"] = "passed_headless_only"
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+    except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
         report["error"] = str(error)
     finally:
         (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
