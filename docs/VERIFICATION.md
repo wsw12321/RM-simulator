@@ -1397,3 +1397,11 @@ that both reset controls waited, then checked that the displayed state and engin
 both stayed at tick zero after reset. A second client reset using the same robot
 ID on the other team. The stale browser stopped on the session mismatch,
 explicit sync loaded the new team and lineup, and window blur paused the run.
+
+The garage smoke also verifies that export creates a valid downloadable JSON,
+that importing it creates an unsaved draft, and that a delayed validation
+response cannot overwrite another selection. It covers cancelled discard and
+removal of a damaged listing. The damaged item in the browser is injected at
+the HTTP-response boundary. Python unit tests create actual malformed and
+oversized files and simulate a failed atomic replacement. At 390 px viewport
+width the two wide tables scroll inside the editor.

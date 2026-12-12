@@ -26,27 +26,27 @@
       <h3>车辆</h3>
       <ul id="vehicles"></ul>
       <div class="list-actions">
-        <button id="import">导入 JSON ↑</button>
+        <button id="import" disabled>导入 JSON ↑</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
       </div>
     </aside>
     <section class="editor">
-      <div class="editor-head">
+      <div class="editor-head" id="editor-head" hidden>
         <label class="wide">名称 <input type="text" id="name" maxlength="40" autocomplete="off"></label>
         <label class="wide grow">备注 <input type="text" id="notes" maxlength="300" autocomplete="off"></label>
       </div>
       <div class="actions">
-        <button class="primary" id="save">保存修改</button>
-        <button id="save-as">另存为新车辆</button>
-        <button id="export">导出 JSON ↓</button>
-        <button id="delete" class="danger">删除</button>
+        <button class="primary" id="save" disabled>保存修改</button>
+        <button id="save-as" disabled>另存为新车辆</button>
+        <button id="export" disabled>导出 JSON ↓</button>
+        <button id="delete" class="danger" disabled>删除</button>
         <span class="status" id="status" role="status" aria-live="polite">正在读取车库…</span>
       </div>
-      <div class="derived">
+      <div class="derived" id="derived" hidden>
         <h3>按规则手册得到的属性 <small id="derived-note"></small></h3>
-        <table id="attributes"><thead><tr><th>等级</th><th>上限血量</th><th>底盘功率上限</th><th>热量上限</th><th>冷却 / 秒</th><th>初速度上限</th><th>初始允许发弹量</th></tr></thead><tbody></tbody></table>
+        <div class="table-scroll" tabindex="0" aria-label="规则属性表"><table id="attributes"><thead><tr><th>等级</th><th>上限血量</th><th>底盘功率上限</th><th>热量上限</th><th>冷却 / 秒</th><th>初速度上限</th><th>初始允许发弹量</th></tr></thead><tbody></tbody></table></div>
       </div>
-      <div id="form"></div>
+      <div id="form" hidden></div>
     </section>
   </section>
 </main>
