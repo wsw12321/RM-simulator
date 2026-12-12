@@ -7,3 +7,4 @@ __pycache__/
 /docs/objective-*.png
 /dist/
 /godot/.godot/
+/user_data/
