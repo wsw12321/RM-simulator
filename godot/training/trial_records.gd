@@ -2,10 +2,12 @@ extends RefCounted
 ## Versioned, local-only; replace atomically so failed saves never destroy a record.
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const Courses := preload("res://training/trial_courses.gd")
+const Score := preload("res://training/trial_score.gd")
 const FILE_PATH := "user://driving_trial_records.cfg"
 const SETTINGS := "settings"
 const MAX_FILE_BYTES := 512 * 1024
 const MAX_RECORD_SECONDS := 86400.0
+const OPTIONAL_RECORD_KEYS := ["split_seconds", "sample_version", "sample_rate_hz", "pose_samples"]
 var path: String
 var records: Dictionary = {}
 var ghost_enabled := false
@@ -18,15 +20,27 @@ func _init(file_path: String = FILE_PATH) -> void:
 	load_records()
 
 func load_records() -> void:
-	records.clear()
-	ghost_enabled = false
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() > MAX_FILE_BYTES:
-		return
-	file.close()
+	var cfg := _read_config()
+	if cfg != null:
+		_adopt(cfg)
+
+func _read_config() -> ConfigFile:
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK:
-		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return cfg if FileAccess.get_open_error() == ERR_FILE_NOT_FOUND else null
+	var bytes := file.get_length()
+	if bytes == 0:
+		return cfg
+	if bytes > MAX_FILE_BYTES:
+		return null
+	var contents := file.get_buffer(bytes)
+	if contents.size() != bytes or cfg.parse(contents.get_string_from_utf8()) != OK:
+		return null
+	return cfg
+
+func _adopt(cfg: ConfigFile) -> void:
+	records.clear()
 	var enabled: Variant = cfg.get_value(SETTINGS, "ghost_enabled", false)
 	ghost_enabled = enabled is bool and enabled
 	for section in cfg.get_sections():
@@ -54,9 +68,14 @@ func best_ghost(course_id: String) -> PackedFloat32Array:
 	return records.get(course_id, {}).get("samples", PackedFloat32Array())
 
 func set_ghost_enabled(enabled: bool) -> bool:
+	var cfg := _read_config()
+	if cfg == null:
+		return false
+	_adopt(cfg)
 	if enabled == ghost_enabled:
 		return true
-	if not _write(records, enabled):
+	cfg.set_value(SETTINGS, "ghost_enabled", enabled)
+	if not _write(cfg):
 		return false
 	ghost_enabled = enabled
 	return true
@@ -64,27 +83,38 @@ func set_ghost_enabled(enabled: bool) -> bool:
 func consider(course_id: String, seconds: float, raw_splits: Variant = null, raw_samples: Variant = null) -> Dictionary:
 	if not gate_counts.has(course_id) or not qualifies(seconds):
 		return {"improved": false, "saved": false}
+	# Refresh at the write boundary so a profile already saved by another
+	# window remains the reference. Touch only the selected record's keys.
+	var cfg := _read_config()
+	if cfg != null:
+		_adopt(cfg)
 	var previous := best(course_id)
-	if previous > 0.0 and score_ms(seconds) >= score_ms(previous):
-		return {"improved": false, "saved": true}
-	var staged := records.duplicate(true)
-	staged[course_id] = {
+	if previous > 0.0 and Score.milliseconds(seconds) >= Score.milliseconds(previous):
+		return {"improved": false, "saved": cfg != null}
+	if cfg == null:
+		return {"improved": true, "saved": false}
+	var staged := {
 		"seconds": seconds,
 		"splits": validated_splits(raw_splits, gate_counts[course_id], seconds),
 		"samples": GhostPath.validated(raw_samples, seconds),
 	}
-	if not _write(staged, ghost_enabled):
+	cfg.set_value(course_id, "best_seconds", seconds)
+	for key in OPTIONAL_RECORD_KEYS:
+		if cfg.has_section_key(course_id, key):
+			cfg.erase_section_key(course_id, key)
+	if not staged.splits.is_empty():
+		cfg.set_value(course_id, "split_seconds", staged.splits)
+	if not staged.samples.is_empty():
+		cfg.set_value(course_id, "sample_version", GhostPath.VERSION)
+		cfg.set_value(course_id, "sample_rate_hz", GhostPath.SAMPLE_HZ)
+		cfg.set_value(course_id, "pose_samples", staged.samples)
+	if not _write(cfg):
 		return {"improved": true, "saved": false}
-	records = staged
+	records[course_id] = staged
 	return {"improved": true, "saved": true}
 
 static func qualifies(seconds: float) -> bool:
-	return is_finite(seconds) and seconds > 0.0 and seconds <= MAX_RECORD_SECONDS
-
-static func score_ms(seconds: float) -> int:
-	# Fixed-step addition and config round trips can differ at sub-nanosecond
-	# precision. Rank to the same resolution as the debrief; keep raw ghost times.
-	return roundi(seconds * 1000.0)
+	return is_finite(seconds) and seconds > 0.0 and seconds <= MAX_RECORD_SECONDS and Score.milliseconds(seconds) > 0
 
 static func validated_splits(raw: Variant, gate_count: int, seconds: float) -> PackedFloat64Array:
 	if not raw is PackedFloat64Array and not raw is Array:
@@ -100,20 +130,19 @@ static func validated_splits(raw: Variant, gate_count: int, seconds: float) -> P
 		result.append(previous)
 	return result if absf(previous - seconds) <= 0.001 else PackedFloat64Array()
 
-func _write(values: Dictionary, enabled: bool) -> bool:
-	var cfg := ConfigFile.new()
-	cfg.set_value(SETTINGS, "ghost_enabled", enabled)
-	for key in values:
-		var record: Dictionary = values[key]
-		cfg.set_value(key, "best_seconds", record.seconds)
-		if not record.splits.is_empty():
-			cfg.set_value(key, "split_seconds", record.splits)
-		if not record.samples.is_empty():
-			cfg.set_value(key, "sample_version", GhostPath.VERSION)
-			cfg.set_value(key, "sample_rate_hz", GhostPath.SAMPLE_HZ)
-			cfg.set_value(key, "pose_samples", record.samples)
+func _write(cfg: ConfigFile) -> bool:
+	var contents := cfg.encode_to_text().to_utf8_buffer()
+	if contents.size() > MAX_FILE_BYTES:
+		return false
 	var temp_path := "%s.%d.tmp" % [path, OS.get_process_id()]
-	if cfg.save(temp_path) != OK:
+	var temp := FileAccess.open(temp_path, FileAccess.WRITE)
+	if temp == null:
+		return false
+	temp.store_buffer(contents)
+	temp.flush()
+	temp.close()
+	if FileAccess.get_file_as_bytes(temp_path) != contents:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 		return false
 	var error := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
 	if error != OK:

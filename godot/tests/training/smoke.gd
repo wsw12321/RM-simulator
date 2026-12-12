@@ -19,6 +19,7 @@ func check(condition: bool, message: String) -> void:
 func _run() -> void:
 	_test_state()
 	_test_records()
+	_test_record_replacement()
 	await _test_actual_scene()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 	if failures.is_empty():
@@ -74,6 +75,51 @@ func _test_records() -> void:
 	invalid.save(test_path)
 	loaded.load_records()
 	check(loaded.best("broken") == 0.0, "malformed value ignored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+
+func _test_record_replacement() -> void:
+	var legacy := ConfigFile.new()
+	legacy.set_value("flow-v0", "best_seconds", 14.0)
+	legacy.set_value("flow-v1", "best_seconds", 12.0)
+	legacy.set_value("flow-v1", "split_seconds", PackedFloat64Array([2.0, 4.0, 6.0, 8.0, 12.0]))
+	legacy.set_value("flow-v1", "sample_version", 99)
+	legacy.set_value("flow-v1", "sample_rate_hz", 10)
+	legacy.set_value("flow-v1", "pose_samples", PackedFloat32Array([0.0, 0.0, 0.0, 0.0]))
+	legacy.set_value("flow-v1", "unknown_course_metadata", "keep")
+	legacy.set_value("settings", "unknown_setting", 13)
+	check(legacy.save(test_path) == OK, "versioned record fixture writes")
+	var writer := Records.new(test_path)
+	var stale := Records.new(test_path)
+	check(writer.best_splits("flow-v1").size() == 5 and writer.best("flow-v0") == 0.0, "current history reads selectively")
+	check(writer.consider("flow-v1", 9.0).saved and writer.consider("precision-v1", 14.0).saved, "another writer updates two courses")
+	var before := FileAccess.get_file_as_bytes(test_path)
+	check(not stale.consider("flow-v1", 10.0).improved and stale.best("flow-v1") == 9.0, "stale client cannot replace a newer faster time")
+	check(stale.best("precision-v1") == 14.0 and FileAccess.get_file_as_bytes(test_path) == before, "stale client learns other new records without touching the file")
+	check(stale.set_ghost_enabled(true) and writer.consider("switchback-v1", 16.0).saved, "sequential record and preference writes merge")
+	var saved := ConfigFile.new()
+	check(saved.load(test_path) == OK and saved.get_value("settings", "ghost_enabled", false), "later record write keeps saved ghost preference")
+	check(saved.get_value("flow-v0", "best_seconds", 0.0) == 14.0, "saving preserves records from other course versions")
+	check(saved.get_value("flow-v1", "unknown_course_metadata", "") == "keep" and saved.get_value("settings", "unknown_setting", 0) == 13, "saving preserves unknown keys in known sections")
+	check(Records.new(test_path).best("precision-v1") == 14.0, "saving a course preserves newer unrelated records")
+	for key in Records.OPTIONAL_RECORD_KEYS:
+		check(not saved.has_section_key("flow-v1", key), "a new PB without optional data does not inherit " + key)
+
+	# A failed staging write or an over-limit replacement must preserve the
+	# existing record byte for byte.
+	before = FileAccess.get_file_as_bytes(test_path)
+	var temp := ProjectSettings.globalize_path("%s.%d.tmp" % [test_path, OS.get_process_id()])
+	check(DirAccess.make_dir_absolute(temp) == OK, "fixture blocks staging without touching the record file")
+	var rejected := writer.consider("flow-v1", 8.0)
+	check(rejected.improved and not rejected.saved and writer.best("flow-v1") == 9.0 and FileAccess.get_file_as_bytes(test_path) == before, "staging failure preserves memory and disk")
+	DirAccess.remove_absolute(temp)
+	saved.set_value("unknown", "pad", "x")
+	var initial_size := saved.encode_to_text().to_utf8_buffer().size()
+	saved.set_value("unknown", "pad", "x".repeat(Records.MAX_FILE_BYTES - initial_size))
+	check(saved.save(test_path) == OK and FileAccess.get_file_as_bytes(test_path).size() == Records.MAX_FILE_BYTES - 1, "near-limit profile still fits")
+	before = FileAccess.get_file_as_bytes(test_path)
+	rejected = writer.consider("crossover-v1", 20.0)
+	check(rejected.improved and not rejected.saved and FileAccess.get_file_as_bytes(test_path) == before, "replacement cannot exceed its own read limit")
+	check(Records.new(test_path).best("flow-v1") == 9.0, "over-limit replacement leaves a readable record")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 
 func _test_actual_scene() -> void:

@@ -127,6 +127,18 @@ func _run() -> void:
 	await _capture("comparison-cn")
 
 	await _key(KEY_ESCAPE)
+	await _tap(hud.course_picker.next)
+	await _tap(hud.start_button)
+	var other := Records.new(path)
+	_check(other.consider("switchback-v1", 1.0).saved, "another record reader writes a faster result during countdown")
+	if not await _drive(game):
+		_done()
+		return
+	await _frames()
+	var superseded: Dictionary = game.finish_report
+	_check(superseded.record_status == "FIRST" and superseded.previous_best_ms == -1 and superseded.save_status == "SUPERSEDED" and not superseded.personal_best, "the debrief keeps its departure baseline without claiming a new best")
+	_check(report_view.record_label.text == "本轮期间已保存相同或更快的成绩。" and Records.new(path).best("switchback-v1") == 1.0, "localized message explains which result stayed saved")
+	await _key(KEY_ESCAPE)
 	await _tap(hud.back)
 	await _frames(5)
 	_check(is_instance_valid(current_scene) and current_scene.scene_file_path == "res://scenes/main.tscn", "completed report exits through native main-scene change")

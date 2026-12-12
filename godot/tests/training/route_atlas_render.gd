@@ -32,7 +32,7 @@ func _run() -> void:
 		await _frames(4)
 		_check(atlas.visible and atlas.course.id == game.course.id and atlas.leg == 0 and atlas.chart.course.gates == game.course.gates, "chart follows selected course, starts at first leg")
 		_check(atlas.title.text == hud.course_picker.name_label.text and not hud.start_button.is_visible_in_tree() and not hud.touch_pad.is_visible_in_tree(), "modal has correct localized title; no input below it")
-		for button in [atlas.next_button,atlas.prev_button,atlas.close_button]:
+		for button in [atlas.next_button,atlas.prev_button,atlas.close_button,atlas.practice_button]:
 			var r := _screen_rect(button)
 			_check(r.size.x >= 43.9 and r.size.y >= 43.9 and ready_rect.encloses(r), "course %d %s within chart / target: %s" % [i,button.name,r])
 		var size_px := _screen_rect(atlas.chart).size
@@ -76,9 +76,14 @@ func _run() -> void:
 	_check(Language.english and game.free_practice and atlas.visible and atlas.title.text == "04 / CROSSOVER", "focused Enter opens English free practice atlas, not practice")
 	_check(atlas.next_button.has_focus() and atlas.detail.text.begins_with("Start"), "modal focus starts on next leg")
 	await _key(KEY_TAB)
+	_check(atlas.practice_button.has_focus() and atlas.practice_button.text == "Practice from here", "Tab exposes the new practice action with English copy")
+	await _key(KEY_TAB)
 	_check(atlas.close_button.has_focus(), "Tab stays within dialog and reaches Close")
 	await _key(KEY_TAB)
 	_check(atlas.prev_button.has_focus(), "Tab cycles through only visible controls")
+	root.size = Vector2i(568,320)
+	await _frames(6)
+	_check(Rect2(Vector2.ZERO, root.size).encloses(_screen_rect(atlas.practice_button)) and _screen_rect(atlas.chart).size.y >= 135, "narrow layout keeps the practice action and chart visible")
 	root.size = Vector2i(1280,800)
 	await _frames(7)
 	_check(Rect2(Vector2.ZERO, root.size).encloses(_screen_rect(atlas.card)) and _screen_rect(atlas.chart).size.y > 250, "resizing an open atlas preserves desktop map")

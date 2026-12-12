@@ -14,6 +14,7 @@ const Lesson := preload("res://training/trial_lesson.gd")
 const CrossoverArt := preload("res://training/crossover_track_art.gd")
 const PracticeControls := preload("res://training/trial_practice_controls.gd")
 const TrialReport := preload("res://training/trial_report.gd")
+const Score := preload("res://training/trial_score.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -22,6 +23,7 @@ var course: Dictionary
 var lesson := Lesson.new()
 var tutorial := false
 var free_practice := false
+var _practice_start_gate := 0
 var practice_controls := PracticeControls.new()
 var records: RefCounted
 var driver: CharacterBody3D
@@ -53,7 +55,7 @@ var ghost: Node3D
 var capture := GhostPath.new()
 var ghost_track := PackedFloat32Array()
 var comparison_splits := PackedFloat64Array()
-var last_split_delta := 0.0
+var last_split_delta_ms := 0
 var has_split := false
 var ghost_enabled := false
 var ghost_save_note := ""
@@ -76,6 +78,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_courses(courses)
+	hud.logbook_opening.connect(func(): records.load_records())
 	hud.local_best = func(course_id: String): return records.best(course_id)
 	practice_controls.install(hud, _toggle_free_practice)
 	hud.interface_changed.connect(_on_display_changed)
@@ -86,6 +89,7 @@ func _ready() -> void:
 	hud.exit_requested.connect(exit_to_match)
 	hud.course_selected.connect(select_course)
 	hud.tutorial_requested.connect(_toggle_tutorial)
+	hud.practice_leg_requested.connect(_practice_from_leg)
 	hud.rotate_requested.connect(func(step: float): camera_yaw += step * PI / 4.0)
 	hud.zoom_requested.connect(func(step: float): camera_zoom = clampf(camera_zoom + step * 2.0, 17.0, 34.0))
 	hud.ghost_toggled.connect(_set_ghost_enabled)
@@ -96,7 +100,10 @@ func _ready() -> void:
 	select_course(0)
 
 func select_course(index: int) -> void:
-	course_index = clampi(index, 0, courses.size() - 1)
+	var selection := clampi(index, 0, courses.size() - 1)
+	if course_index != selection:
+		_practice_start_gate = 0
+	course_index = selection
 	tutorial = false
 	course = courses[course_index]
 	hud.course_picker.select(course_index)
@@ -107,10 +114,20 @@ func _toggle_free_practice() -> void:
 	if tutorial or state.phase not in [State.Phase.READY, State.Phase.FINISHED]:
 		return
 	free_practice = not free_practice
+	_practice_start_gate = 0
 	_load_course()
+
+func _practice_from_leg(leg: int) -> void:
+	if tutorial or state.phase != State.Phase.READY or leg < 0 or leg >= course.gates.size():
+		return
+	free_practice = true
+	_practice_start_gate = leg
+	_load_course()
+	hud.start_button.grab_focus()
 
 func _toggle_tutorial() -> void:
 	free_practice = false
+	_practice_start_gate = 0
 	if tutorial:
 		select_course(course_index)
 	else:
@@ -137,11 +154,12 @@ func _load_course() -> void:
 	ghost_track = PackedFloat32Array()
 	comparison_splits = PackedFloat64Array()
 	capture = GhostPath.new()
-	last_split_delta = 0.0
+	last_split_delta_ms = 0
 	has_split = false
 	lesson.reset(course.spawn, camera_yaw)
-	state.reset(course.gates.size(), not free_practice)
-	resume_point = course.spawn
+	state.reset(course.gates.size(), not free_practice, _practice_start_gate)
+	var first_gate := state.next_gate
+	resume_point = course.spawn if first_gate == 0 else course.gates[first_gate - 1]
 	driver.teleport(resume_point)
 	hud.clear_controls()
 	test_movement = Vector3.ZERO
@@ -232,7 +250,7 @@ func _gate_entered(index: int, body: Node3D) -> void:
 	if body != driver or (tutorial and lesson.step != Lesson.Step.GATES):
 		return
 	if state.phase == State.Phase.RUNNING and index == state.next_gate and index < comparison_splits.size():
-		last_split_delta = state.total() - comparison_splits[index]
+		last_split_delta_ms = Score.milliseconds(state.total()) - Score.milliseconds(comparison_splits[index])
 		has_split = true
 	if state.accept_gate(index):
 		# The gate center is a clear, reproducible recovery point. It does not award another gate.
@@ -302,7 +320,7 @@ func _present_hud() -> void:
 		return
 	if free_practice:
 		hud.refresh(state, 0.0, _practice_message())
-		practice_controls.present(hud, state, true, false)
+		practice_controls.present(hud, state, true, false, _practice_start_gate)
 		return
 	var message: String = course.get("subtitle", "")
 	match state.phase:
@@ -323,12 +341,14 @@ func _present_hud() -> void:
 			message = _finish_text()
 	if hud != null:
 		hud.refresh(state, records.best(course.id), message + ("  |  " + tr(ghost_save_note) if not ghost_save_note.is_empty() else ""))
-		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
+		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta_ms)
 		practice_controls.present(hud, state, false, false)
 
 func _practice_message() -> String:
 	match state.phase:
 		State.Phase.READY:
+			if _practice_start_gate > 0:
+				return tr("Start after gate %02d and drive to the finish. No times are saved.") % _practice_start_gate
 			return PracticeControls.copy("Explore this course without a clock. Times and ghosts are not saved.", "按自己的节奏熟悉赛道。不计时，不保存成绩或影迹。")
 		State.Phase.RUNNING:
 			if message_remaining > 0.0:
@@ -337,6 +357,8 @@ func _practice_message() -> String:
 		State.Phase.PAUSED:
 			return PracticeControls.copy("Practice paused. Resume when ready.", "练习已暂停。准备好后继续。")
 		State.Phase.FINISHED:
+			if _practice_start_gate > 0:
+				return tr("Section complete. Retry this section or choose Timed trials.")
 			return PracticeControls.copy("Course complete. Practice again or choose Timed trials. No result saved.", "路线已完成。可以再练一次或切换计时试炼。本次没有保存成绩。")
 	return ""
 
@@ -365,6 +387,7 @@ func start_run() -> void:
 	hud.clear_controls()
 	if not tutorial and not free_practice:
 		# Capture the comparison before starting; a new PB cannot replace its own baseline.
+		records.load_records()
 		_run_best_before = records.best(course.id)
 		comparison_splits = records.best_splits(course.id).duplicate()
 		ghost_track = records.best_ghost(course.id).duplicate()
@@ -435,7 +458,7 @@ func _finish_text() -> String:
 	var report := _finish_report
 	if report.is_empty():
 		return ""
-	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(report.medal), State.format_time(float(report.total_ms) / 1000.0), report.contacts, report.recoveries]
+	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(report.medal), Score.clock(report.total_ms), report.contacts, report.recoveries]
 	if report.save_status == "FAILED":
 		text += "  |  " + tr("Best time could not be saved")
 	elif report.save_status == "SAVED":

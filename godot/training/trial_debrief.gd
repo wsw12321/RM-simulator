@@ -4,6 +4,7 @@ signal dismissed
 signal retried
 
 const ReviewScroll := preload("res://training/trial_debrief_scroll.gd")
+const Score := preload("res://training/trial_score.gd")
 const INK := Color("122431")
 const FIELD := Color("0d1c27")
 const LINE := Color("2c4351")
@@ -220,6 +221,9 @@ func _add_summary(to: VBoxContainer) -> void:
 			record_copy = tr("No previous best. This time could not be saved.")
 		else:
 			record_copy += "\n" + tr("New best not saved. Your previous record is unchanged.")
+	elif report.save_status == "SUPERSEDED":
+		var kept := tr("An equal or faster time was saved during this run.")
+		record_copy = kept if report.record_status == "FIRST" else record_copy + "\n" + kept
 	record_label = _label(record_copy, 16, AMBER if report.save_status == "FAILED" else (MINT if report.personal_best else MUTED))
 	record_label.name = "RecordStatus"
 	record_card.add_child(record_label)
@@ -276,7 +280,7 @@ func _cells(to: HBoxContainer, labels: Array, colors: Array) -> void:
 		to.add_child(label)
 
 func _seconds(ms: int) -> String:
-	return tr("%d.%03d s") % [floori(float(maxi(ms, 0)) / 1000.0), maxi(ms, 0) % 1000]
+	return Score.seconds_text(ms)
 
 func _action(node_name: String, callback: Callable) -> Button:
 	var button := Button.new()

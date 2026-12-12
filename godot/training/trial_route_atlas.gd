@@ -1,6 +1,7 @@
 extends Control
-## Lap book used only in READY; reading it never starts or simulates a run.
+## Track notes used only in READY. Inspect a leg or stage untimed practice there.
 signal dismissed
+signal practice_requested(leg: int)
 const Language := preload("res://ui/interface_language.gd")
 const Chart := preload("res://training/trial_route_chart.gd")
 var course: Dictionary = {}
@@ -12,6 +13,7 @@ var note: Label
 var detail: Label
 var serial: Label
 var close_button: Button
+var practice_button: Button
 var prev_button: Button
 var next_button: Button
 var card: PanelContainer
@@ -47,6 +49,7 @@ func _ready() -> void:
 	header.add_child(names)
 	kicker = _label(names,13,Color("91dfc4"))
 	title = _label(names,19,Color("f1efdf"))
+	practice_button = _button(header,"PracticeFromLeg",func(): practice_requested.emit(leg))
 	close_button = _button(header,"CloseAtlas",func(): dismissed.emit())
 	chart = Chart.new()
 	chart.clip_contents = true
@@ -68,7 +71,7 @@ func _ready() -> void:
 	for field in [detail,serial]:
 		field.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_button = _button(controls,"NextLeg",func(): turn_page(1))
-	var loop := [close_button,prev_button,next_button]
+	var loop := [close_button,prev_button,next_button,practice_button]
 	for i in loop.size():
 		loop[i].focus_next = loop[i].get_path_to(loop[(i+1)%loop.size()])
 		loop[i].focus_previous = loop[i].get_path_to(loop[posmod(i-1,loop.size())])
@@ -96,11 +99,11 @@ func _button(parent: Node, key: String, action: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
-func open_sheet(data: Dictionary) -> void:
+func open_sheet(data: Dictionary, initial_leg: int = 0) -> void:
 	if data.is_empty() or data.gates.is_empty():
 		return
 	course = data
-	leg = 0
+	leg = clampi(initial_leg, 0, course.gates.size() - 1)
 	_update()
 	show()
 	_fit()
@@ -124,6 +127,8 @@ func _update() -> void:
 	kicker.text = _copy("TRACK NOTES    /    ROUTE ATLAS","驾驶路书    /    路线预览")
 	title.text = tr(course.title)
 	close_button.text = _copy("Close","关闭")
+	practice_button.text = tr("Practice from here")
+	practice_button.tooltip_text = tr("Return to the course and start this section when ready.")
 	prev_button.text = _copy("‹ Previous","‹ 上一段")
 	next_button.text = _copy("Next ›","下一段 ›")
 	note.text = _copy("Tap a gate   ·   Diamond: start   ·   Square: finish   ·   Schematic, not a racing line","点选关卡  ·  菱形起点  ·  方形终点  ·  固定俯视示意，非行车轨迹")

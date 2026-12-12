@@ -4,6 +4,7 @@ const Mark := preload("res://visual/pitwall_mark.gd")
 const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
+const Score := preload("res://training/trial_score.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
 const Logbook := preload("res://training/trial_logbook.gd")
 const Atlas := preload("res://training/trial_route_atlas.gd")
@@ -23,6 +24,8 @@ signal zoom_requested(step: float)
 signal movement_changed(value: Vector2)
 signal ghost_toggled(enabled: bool)
 signal tutorial_requested
+signal practice_leg_requested(leg: int)
+signal logbook_opening
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
@@ -57,6 +60,7 @@ var restart_button: Button
 var atlas: Atlas
 var map_button: Button
 var _touch_before_atlas := false
+var _ready_start_gate := 0
 var logbook: Logbook
 var logbook_button: Button
 var _touch_before_logbook := false
@@ -202,6 +206,7 @@ func _ready() -> void:
 	atlas = Atlas.new()
 	root.add_child(atlas)
 	atlas.dismissed.connect(_close_atlas)
+	atlas.practice_requested.connect(_practice_atlas_leg)
 	logbook = Logbook.new()
 	root.add_child(logbook)
 	logbook.dismissed.connect(_close_logbook)
@@ -283,6 +288,7 @@ func _open_logbook() -> void:
 	top_margin.hide()
 	footer.hide()
 	touch_row.hide()
+	logbook_opening.emit()
 	logbook.open_sheet(courses_cache,selected,local_best)
 
 func _close_logbook() -> void:
@@ -312,7 +318,7 @@ func _open_atlas() -> void:
 	top_margin.hide()
 	footer.hide()
 	touch_row.hide()
-	atlas.open_sheet(courses_cache[selected])
+	atlas.open_sheet(courses_cache[selected], _ready_start_gate)
 
 func _close_atlas() -> void:
 	if not atlas_open():
@@ -323,6 +329,11 @@ func _close_atlas() -> void:
 	touch_row.visible = _touch_before_atlas
 	if map_button.is_visible_in_tree():
 		map_button.grab_focus()
+
+func _practice_atlas_leg(leg: int) -> void:
+	if atlas_open():
+		_close_atlas()
+		practice_leg_requested.emit(leg)
 
 func set_debrief(report: Dictionary, course_title: String) -> void:
 	if report.is_empty():
@@ -389,22 +400,24 @@ func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
 
 func refresh(state: RefCounted, best: float, message: String) -> void:
 	map_button.visible = state.phase == State.Phase.READY
+	if map_button.visible:
+		_ready_start_gate = state.next_gate
 	recover_button.visible = not map_button.visible
 	logbook_button.visible = map_button.visible
 	restart_button.visible = not logbook_button.visible
 	start_button.text = _caption("Start run")
 	recover_button.text = _caption("Recover +3s [R]")
-	timer_label.text = State.format_time(state.total())
+	timer_label.text = Score.clock(Score.milliseconds(state.total())) if state.phase == State.Phase.FINISHED else State.format_time(state.total())
 	detail_label.text = tr("GATES %02d / %02d   +%.0fs") % [state.next_gate, state.gate_count, state.penalty]
-	best_label.text = tr("BEST  %s") % (State.format_time(best) if best > 0.0 else "--:--.--")
+	best_label.text = tr("BEST  %s") % (Score.clock(Score.milliseconds(best)) if best > 0.0 else "--:--.---")
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
 	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
 	pause_button.text = _caption("Resume [P]") if state.phase == State.Phase.PAUSED else _caption("Pause [P]")
 	recover_button.disabled = state.phase != State.Phase.RUNNING
 
-func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: float) -> void:
-	var snapshot := [enabled, available, has_split, delta]
+func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta_ms: int) -> void:
+	var snapshot := [enabled, available, has_split, delta_ms]
 	if snapshot == comparison_cache:
 		return
 	comparison_cache = snapshot
@@ -414,12 +427,12 @@ func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: 
 	if not has_split:
 		split_label.text = tr("SPLIT  —")
 		split_label.add_theme_color_override("font_color", Color("adc1ce"))
-	elif absf(delta) < 0.005:
+	elif delta_ms == 0:
 		split_label.text = tr("SPLIT  TIED")
 		split_label.add_theme_color_override("font_color", Color("adc1ce"))
 	else:
-		var ahead := delta < 0.0
-		split_label.text = (tr("%.2fs ahead") if ahead else tr("%.2fs behind")) % absf(delta)
+		var ahead := delta_ms < 0
+		split_label.text = (tr("%s ahead") if ahead else tr("%s behind")) % Score.seconds_text(absi(delta_ms))
 		split_label.add_theme_color_override("font_color", Color("83e2cc") if ahead else Color("ffc178"))
 
 func _caption(full: String) -> String:
