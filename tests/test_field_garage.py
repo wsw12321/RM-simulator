@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -176,6 +177,54 @@ class GarageTests(unittest.TestCase):
         with self.assertRaises(bridge.FieldError):
             self.sim.reset({'robots': [{'id': 'a', 'team': 'red', 'vehicle': 'garage:bbbbbbbbbbbb'}]})
         self.assertEqual(g.delete('garage:aaaaaaaaaaaa'), {'deleted': 'garage:aaaaaaaaaaaa'})       # broken files can be removed
+
+    def test_bad_entry_metadata_does_not_block_other_vehicles(self):
+        g = self.sim.garage
+        valid = g.save({**self.edited(), 'name': '继续可用'})
+        directory = Path(self.tmp.name)
+        valid_file = directory / (valid['id'].split(':')[1] + '.json')
+        good_entry = json.loads(valid_file.read_text(encoding='utf-8'))
+        wrong_date = directory / 'dddddddddddd.json'
+        wrong_date.write_text(json.dumps({**good_entry, 'id': 'garage:dddddddddddd', 'saved_at': [2026]}), encoding='utf-8')
+        moved = directory / 'eeeeeeeeeeee.json'
+        moved.write_bytes(valid_file.read_bytes())
+        large = directory / 'ffffffffffff.json'
+        large.write_bytes(b' ' * (garage.MAX_FILE_BYTES + 7))
+        duplicate = directory / '000000000000.json'
+        duplicate.write_text('{"entry_format":"old",' + json.dumps(good_entry)[1:], encoding='utf-8')
+        listing = {v['id']: v for v in g.list()['vehicles']}
+        for vid, error in [('garage:dddddddddddd', 'saved_at'), ('garage:eeeeeeeeeeee', 'filename'),
+                           ('garage:ffffffffffff', 'too large'), ('garage:000000000000', 'duplicate')]:
+            self.assertIn(error, listing[vid]['invalid'])
+            with self.assertRaisesRegex(garage.GarageError, error):
+                g.get(vid)
+        listing[valid['id']]['attributes']['max_hp'] = -1
+        self.assertEqual(g.get(valid['id'])['attributes'][0]['max_hp'], 200)
+        self.assertEqual(self.sim.reset({'robots': [{'id': 'a', 'team': 'red', 'vehicle': valid['id']}]})
+                         ['robots'][0]['vehicle'], valid['vehicle']['name'])
+
+    def test_replace_failure_keeps_previous_file(self):
+        g = self.sim.garage
+        record = g.save({**self.edited(), 'name': '旧纪录'})
+        root = Path(self.tmp.name)
+        saved_file = root / (record['id'].split(':')[1] + '.json')
+        before = saved_file.read_bytes()
+        with patch.object(garage.os, 'replace', side_effect=PermissionError('simulated write failure')):
+            with self.assertRaisesRegex(PermissionError, 'simulated write failure'):
+                g.save({**record['vehicle'], 'name': '覆盖失败'}, record['id'])
+        self.assertEqual(saved_file.read_bytes(), before)
+        self.assertEqual(list(root.iterdir()), [saved_file])
+        self.assertEqual(g.get(record['id'])['hash'], record['hash'])
+
+    def test_new_id_collision_keeps_existing_record(self):
+        g = self.sim.garage
+        vehicle = self.edited()
+        with patch.object(garage.secrets, 'token_hex', side_effect=['111111111111', '111111111111', '222222222222']):
+            one = g.save({**vehicle, 'name': '第一辆'})
+            two = g.save({**vehicle, 'name': '第二辆'})
+        self.assertEqual(one['id'], 'garage:111111111111')
+        self.assertEqual(two['id'], 'garage:222222222222')
+        self.assertEqual(g.get(one['id'])['vehicle']['name'], '第一辆')
 
     def test_check_normalises_and_fills_defaults(self):
         out = self.sim.garage.check({'format': 'rmuc-vehicle.v1', 'name': '只有名字'})

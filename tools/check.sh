@@ -67,10 +67,15 @@ node --check tests/objective_browser_smoke.cjs
 python3 tests/test_bridge_unit.py
 PORT="${TEST_PORT:-18765}"
 # Saved vehicles of the test server go to a throw-away directory, never to user_data/.
-rm -rf build/check-user-data
-RMUC_DATA_DIR="$PWD/build/check-user-data" python3 server.py --port "$PORT" > build/check-server.log 2>&1 &
+CHECK_DATA_DIR=$(mktemp -d "$PWD/build/check-user-data.XXXXXXXX")
+RMUC_DATA_DIR="$CHECK_DATA_DIR" python3 server.py --port "$PORT" > build/check-server.log 2>&1 &
 PID=$!
-trap 'kill "$PID" 2>/dev/null || true' EXIT
+cleanup_field_tests() {
+    kill "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+    rm -r -- "$CHECK_DATA_DIR"
+}
+trap cleanup_field_tests EXIT
 # Readiness, not a fixed sleep: concurrent native builds can delay Python startup.
 if ! python3 - "$PORT" "$PID" <<'PY_READY'
 import os, sys, time, urllib.error, urllib.request
