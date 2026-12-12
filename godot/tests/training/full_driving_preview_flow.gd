@@ -19,6 +19,8 @@ func _run() -> void:
 	current_scene = menu
 	await _frames(6)
 	_check(menu.hud.scroll.scroll_vertical == 0 and Rect2(Vector2.ZERO, root.size).encloses(_screen_rect(menu.hud.trials)), "Chinese compact briefing shows actual trial entry above the fold")
+	_set_keys(Vector3.FORWARD)
+	_physical_key(KEY_SPACE, true)
 	await _tap_screen(menu.hud.trials)
 	await _frames(5)
 	if current_scene.scene_file_path != "res://scenes/driving_trials.tscn":
@@ -41,12 +43,16 @@ func _run() -> void:
 	await _capture("full-compact-practice-ready")
 	await _tap_screen(hud.start_button)
 	_check(game.state.phase == State.Phase.RUNNING and game.state.elapsed == 0.0, "touch starts practice immediately without a countdown or clock")
+	for frame in 24: await physics_frame
+	_check(game.driver.position.distance_to(course_position) < 0.1 and not game.driver.braking, "keys carried from the briefing cannot steer or brake in the untimed run")
 	await _tap_screen(hud.pause_button)
 	_check(game.state.phase == State.Phase.PAUSED and game.state.elapsed == 0.0, "native touch pauses without a hidden clock")
 	await _tap_screen(hud.pause_button)
 	await _drive_physical(game)
-	_check_practice_finished(game,"compact physical touch")
+	_check_practice_finished(game,"compact physical touch with held keyboard")
 	_check(game.state.contacts == 0 and game.state.recoveries == 0, "compact touch completed all ten gates cleanly")
+	_set_keys(Vector3.ZERO)
+	_physical_key(KEY_SPACE, false)
 	_check(hud.detail_label.text.contains("10 / 10") and hud.status_label.text.contains("没有保存成绩"), "untimed finish plainly reports practice completion")
 	await _capture("full-compact-practice-finished")
 	await _tap_screen(game.practice_controls.button)
@@ -82,6 +88,7 @@ func _drive_physical(game: Node3D) -> void:
 
 func _done() -> void:
 	_set_keys(Vector3.ZERO)
+	_physical_key(KEY_SPACE, false)
 	for file in [path,lang_path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	print("FULL_DRIVING_PREVIEW_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])

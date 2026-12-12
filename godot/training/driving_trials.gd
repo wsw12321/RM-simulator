@@ -15,6 +15,7 @@ const CrossoverArt := preload("res://training/crossover_track_art.gd")
 const PracticeControls := preload("res://training/trial_practice_controls.gd")
 const TrialReport := preload("res://training/trial_report.gd")
 const Score := preload("res://training/trial_score.gd")
+const GameplayKeyboard := preload("res://ui/gameplay_keyboard.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -37,6 +38,7 @@ var gate_labels: Array[Label3D] = []
 var camera_yaw := 0.0
 var camera_zoom := 23.0
 var touch_movement := Vector2.ZERO
+var keyboard := GameplayKeyboard.new()
 var resume_point := Vector3.ZERO
 var transient_message := ""
 var transient_args: Array = []
@@ -161,7 +163,7 @@ func _load_course() -> void:
 	var first_gate := state.next_gate
 	resume_point = course.spawn if first_gate == 0 else course.gates[first_gate - 1]
 	driver.teleport(resume_point)
-	hud.clear_controls()
+	_clear_driving_controls()
 	test_movement = Vector3.ZERO
 	transient_message = ""
 	message_remaining = 0.0
@@ -291,13 +293,13 @@ func _physics_process(delta: float) -> void:
 	driver.enabled = state.phase == State.Phase.RUNNING
 	if driver.enabled and not tutorial and not free_practice:
 		capture.capture(state.elapsed, driver.global_position, driver.visual_yaw())
-	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var movement := keyboard.read_movement()
 	if not touch_movement.is_zero_approx():
 		movement = touch_movement
 	var right := Vector3(cos(camera_yaw), 0, -sin(camera_yaw))
 	var back := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
 	driver.movement = test_movement if test_input_enabled else (right * movement.x + back * movement.y)
-	driver.braking = Input.is_physical_key_pressed(KEY_SPACE) or hud.brake_held
+	driver.braking = keyboard.read_brake() or hud.brake_held
 	if tutorial and driver.enabled and lesson.observe(driver.global_position, driver.velocity, camera_yaw, driver.braking):
 		transient_message = ""
 		message_remaining = 0.0
@@ -384,7 +386,7 @@ func _lesson_message() -> String:
 func start_run() -> void:
 	if state.phase != State.Phase.READY:
 		return
-	hud.clear_controls()
+	_clear_driving_controls()
 	if not tutorial and not free_practice:
 		# Capture the comparison before starting; a new PB cannot replace its own baseline.
 		records.load_records()
@@ -404,9 +406,15 @@ func restart_run() -> void:
 
 func toggle_pause() -> void:
 	state.toggle_pause()
+	_clear_driving_controls()
+
+func _clear_driving_controls() -> void:
+	keyboard.block_held()
 	hud.clear_controls()
-	driver.movement = Vector3.ZERO
-	driver.velocity = Vector3.ZERO
+	if is_instance_valid(driver):
+		driver.movement = Vector3.ZERO
+		driver.velocity = Vector3.ZERO
+		driver.braking = false
 
 func recover_driver() -> void:
 	if tutorial:
@@ -435,8 +443,7 @@ func _on_contact() -> void:
 
 func _finished() -> void:
 	driver.enabled = false
-	driver.velocity = Vector3.ZERO
-	hud.clear_controls()
+	_clear_driving_controls()
 	if tutorial:
 		lesson.step = Lesson.Step.DONE
 		return
@@ -487,6 +494,9 @@ func _show_message(text: String, args: Array = []) -> void:
 	transient_message = text
 	transient_args = args
 	message_remaining = 2.5
+
+func _input(event: InputEvent) -> void:
+	keyboard.observe_release(event)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if hud.atlas_open() or hud.logbook_open():
@@ -551,9 +561,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hud != null:
 		_cancel_emulated_touch()
 		orbiting = false
-		hud.clear_controls()
 		if state.phase in [State.Phase.RUNNING, State.Phase.COUNTDOWN]:
 			toggle_pause()
+		else:
+			_clear_driving_controls()
 
 func _exit_tree() -> void:
 	_cancel_emulated_touch()
@@ -566,7 +577,7 @@ func _exit_tree() -> void:
 
 func exit_to_match() -> void:
 	_cancel_emulated_touch()
-	hud.clear_controls()
+	_clear_driving_controls()
 	# The native raw release follows the synthesized mouse-up in the same
 	# dispatch. Let both finish before removing this scene from the viewport.
 	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
