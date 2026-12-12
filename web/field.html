@@ -4,20 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>RMUC · 官方场地仿真</title>
+  <title>RMUC 2027 · 场地驾驶</title>
   <link rel="stylesheet" href="field.css">
 </head>
 <body>
 <main class="field-app">
   <header class="app-header">
-    <a class="brand" href="/"><span class="brand-mark">R</span><span>TACTICS <b>LAB</b><small>RMUC 2027 官方场地仿真 / LOCAL ONLY</small></span></a>
+    <a class="brand" href="/"><span class="brand-mark">R</span><span>TACTICS <b>LAB</b><small>RMUC 2027 场地驾驶 / 本机实验</small></span></a>
     <span><a class="back-link" href="garage.html">车库 ↗</a>　<a class="back-link" href="/">返回战术沙盒 ↗</a></span>
   </header>
   <section class="intro">
-    <span class="eyebrow">OFFICIAL FIELD · 1:1</span>
-    <h1>在官方场地上行驶</h1>
-    <p>场地高度场由官方开源 STEP 模型（RMUC2027 V1.0.0）按 20 mm 网格提取，并与规则手册第 4 章的标注尺寸核对；增益点区域取自手册图 5-23。
-      机器人的底盘、功率与云台是 2.5 维工程模型，不是官方数据。坡道可以爬，超过越障能力的台阶是墙，隧道按车高判断能否通过。</p>
+    <span class="eyebrow">RMUC 2027 · TERRAIN LAB</span>
+    <h1>场地驾驶实验</h1>
+    <p>在 28 × 15 米的分层地图上试车。地形由 <a class="back-link" href="https://bbs.robomaster.com/article/1970956">RoboMaster 高校赛务发布的参考模型</a>按 20 毫米采样，增益区根据规则手册图 5-23 近似描取。
+      车库参数会改变车辆的速度、越障能力和隧道通行条件。适合比较本机仿真中的驾驶表现，实际赛场以手册和现场为准。</p>
   </section>
   <section class="toolbar">
     <button class="primary" id="play">▶ 开始</button>
@@ -30,7 +30,7 @@
   </section>
   <section class="workspace">
     <div class="field-panel">
-      <canvas id="field" width="1400" height="750" tabindex="0" aria-label="官方场地俯视图。WASD 移动，Q E 旋转，鼠标瞄准。"></canvas>
+      <canvas id="field" width="1400" height="750" tabindex="0" aria-label="场地俯视图。WASD 移动，Q E 旋转，鼠标转动云台。"></canvas>
       <p class="legend"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 平移　<kbd>Q</kbd><kbd>E</kbd> 旋转　鼠标：云台指向　点击机器人可切换操控对象。
         颜色表示相对战场地面的高度；黄色描边为增益点（场地交互模块卡）范围；斜线区域上方有顶（隧道等）。</p>
     </div>

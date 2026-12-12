@@ -1,18 +1,18 @@
 {
  "frame": {
-  "cad_ridge_y": 1625.4558490108498,
-  "cad_ridge_z": -1640.8961059671612,
-  "cad_centre_x": 0.00732421875,
+  "cad_ridge_y": 1625.455849,
+  "cad_ridge_z": -1640.896106,
+  "cad_centre_x": 0.007324,
   "tilt_deg": [
-   1.4997302767028684,
-   1.4994461815307398
+   1.49973,
+   1.499446
   ],
   "plane_fit_residual_mm": [
-   0.5819150540951341,
-   0.8629051037389672
+   0.581915,
+   0.862905
   ]
  },
- "structure_asymmetry_mm": {
+ "structure_axis_comparison_mm": {
   "base": {
    "manual_mm": [
     2411,
@@ -56,10 +56,21 @@
  },
  "checks": [
   {
-   "what": "field length",
+   "what": "playable field length and width, mm",
    "source": "§4.1, figure 4-5",
-   "manual": 28000,
-   "model": 28000.0
+   "manual": [
+    28000,
+    15000
+   ],
+   "model": [
+    28000,
+    15000
+   ],
+   "cad_floor_component_span": [
+    28000.0,
+    16003.1
+   ],
+   "note": "The grid is clipped to manual dimensions. The whole CAD floor component extends past the long sides."
   },
   {
    "what": "floor tilt, degrees (both halves)",
@@ -150,25 +161,30 @@
   },
   {
    "what": "undulating road: bump height above the 200 mm road",
-   "source": "figure 4-36/4-37 (no number readable)",
-   "manual": null,
+   "source": "figure 4-37 (70)",
+   "manual": 70,
    "model": 69.0
   },
   {
    "what": "high point deck height",
-   "source": "model only",
-   "manual": null,
+   "source": "figure 4-17, section B-B (~800)",
+   "manual": 800,
    "model": 799.9
   },
   {
-   "what": "tunnel clearances",
-   "source": "figure 4-35 (road tunnel 200/260), figure 4-38",
-   "manual": "200..260",
+   "what": "tunnel headroom at drawing sections, mm",
+   "source": "figure 4-35 sections A and B, figure 4-38",
+   "manual": {
+    "road_tunnel_inside_west": 260,
+    "far_tunnel_inside_west": 250,
+    "near_tunnel_inside_west": 250
+   },
    "model": {
-    "road_tunnel_inside_west": 305.0,
-    "far_tunnel_inside_west": 250.0,
-    "near_tunnel_inside_west": 250.0
-   }
+    "road_tunnel_inside_west": 260.0,
+    "far_tunnel_inside_west": 249.0,
+    "near_tunnel_inside_west": 249.0
+   },
+   "note": "Model statistics cover only roofed cells inside each approximate zone, not the exact drawing section. Figure 4-35 section A labels the road elevation as 200 mm."
   }
  ]
 }

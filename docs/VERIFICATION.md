@@ -1362,3 +1362,31 @@ file-system behaviour of the garage on Windows (atomic replace of an open file);
 concurrent editing of the same vehicle from two browser tabs (last save wins).
 Launcher, armour and sensor parameters are validated and stored but not yet used by
 the engine; they take effect with plan item 3.
+
+## Field integration and source recheck · 2026-12-13
+
+The integration kept the history of the two field development commits and reran
+`bash tools/check.sh`. All native, Python and Node suites passed, including
+74,800 field assertions. Both field and garage browser smoke tests passed with
+Playwright 1.66 and Chromium 160 on Linux using a disposable garage directory.
+
+The referenced RoboMaster download was available. Its 653,443,279 bytes
+matched the MD5 published alongside the download and the SHA-256 already in
+the repository. The manual PDF hash also matched the pinned version.
+On Linux x86-64 with Python 3.12, NumPy 1.26.4 and CadQuery OCP 7.9.3.1,
+re-extraction yielded 81 leaves and 5,591,203 triangles. The terrain file
+matched the tracked binary byte for byte. The updated structure selectors
+reproduced the entire tracked field JSON byte for byte, including all seven
+structure records, 38 zone polygons and eight spawn poses. The CAD bindings
+used in the earlier test produced a slightly different triangle count.
+Four cells without geometry were filled by the existing floor-plane rule.
+
+The accompanying `extraction_report.json` records the manual's 28 m × 15 m
+playable outline separately from the CAD ground component's 28 m × 16.003 m
+extent. Figure 4-37 marks a 70 mm bump. The terrain sample measures 69 mm.
+The reference value in figure 4-35 section A is 260 mm of headroom over a
+200 mm elevated road. The sampled roofed cells in the drawn zone have a
+260 mm minimum and 305 mm median. Figures 4-35 and 4-38 show 250 mm for the
+other sampled locations, whose roofed cells have 249 mm minima and 250 mm
+medians. These are aggregate samples of approximate zones. No physical
+field geometry or whole-venue construction tolerance was verified.

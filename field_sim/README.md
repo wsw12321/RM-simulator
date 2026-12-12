@@ -1,7 +1,7 @@
-# 官方场地仿真（field_sim，`rmuc2027-field-sim-v1`）
+# RMUC 2027 场地驾驶仿真（field_sim，`rmuc2027-field-sim-v1`）
 
-在 **1:1 复刻的 RMUC 2027 官方场地**上运行机器人的独立模式。场地来自官方开源 STEP 模型，
-机器人力学是明确标注的 2.5 维工程模型。它与仓库里其它模式互不共享状态、回放和构建 ID。
+这是基于 RMUC 2027 官方参考 STEP 的本机驾驶试验。仿真使用 28 m × 15 m 的分层网格，车辆力学采用 2.5 维工程模型。
+它独立于 Godot 游戏和其他实验模式，没有战斗、完整赛事规则或实体场地校准。
 
 ```bash
 bash tools/build.sh
@@ -11,8 +11,8 @@ python3 server.py            # 浏览器打开 http://127.0.0.1:8765/field.html
 页面里用 WASD 平移、Q / E 旋转、鼠标控制云台指向；点击机器人切换操控对象；
 光标移到场地上可以读出该处的地面高度、上方结构净空和所在增益点。
 
-开发计划见 [docs/PLAN.md](../docs/PLAN.md)：目前完成了第 1 项（场地）和第 2 项（车辆配置与车库，
-见 [VEHICLES.md](VEHICLES.md)，页面 `garage.html`）；对外感知 / 控制接口在第 3 项加入。
+当前提供[车辆配置与车库](VEHICLES.md)，可在 `garage.html` 保存并选用整车参数。
+[开发计划](../docs/PLAN.md)列出了实现范围与尚未接入的功能。
 
 ## 场地数据从哪里来
 
@@ -24,16 +24,17 @@ python3 server.py            # 浏览器打开 http://127.0.0.1:8765/field.html
 | 增益点（场地交互模块卡）范围 | 手册图 5-23，红方取图、蓝方中心对称 |
 | 地形跨越增益点的高 / 低、隧道内部 | 手册 §5.6.4.5 + 提取出的高度 |
 
-STEP 文件太大，不放进仓库；地址、大小、MD5 / SHA-256 记录在
-[`field/rmuc2027_v1/provenance.json`](field/rmuc2027_v1/provenance.json)。
-提取流程可以用 [`tools/field_extract/`](../tools/field_extract/) 重跑（只在开发时需要，依赖 OpenCASCADE 的 Python 绑定和 numpy；
-**构建和运行仿真不需要它们**）：
+原始 STEP 无需随包分发。下载地址和文件指纹保存在 [provenance.json](field/rmuc2027_v1/provenance.json)，
+署名、发布帖许可证提示和变换范围见[场地数据来源与使用说明](field/rmuc2027_v1/NOTICE.md)。
+如需重做数据，可在 Linux 的独立 Python 环境中运行以下命令。CadQuery 的 OpenCASCADE 绑定和 NumPy 仅用于提取。
 
 ```bash
-pip install cadquery-ocp numpy
-python3 tools/field_extract/extract_step.py RMUC2027_V1.0.0.stp cache/      # 约 3 分钟、5 GB 内存
-python3 tools/field_extract/build_terrain.py cache/ field_sim/field/rmuc2027_v1
-python3 tools/field_extract/build_field_json.py cache/ field_sim/field/rmuc2027_v1
+python3 -m pip install cadquery-ocp==7.9.3.1 numpy==1.26.4
+python3 tools/field_extract/extract_step.py RMUC2027_V1.0.0.stp /tmp/rm-field-cache
+python3 tools/field_extract/build_terrain.py /tmp/rm-field-cache /tmp/rm-field-out
+python3 tools/field_extract/build_field_json.py /tmp/rm-field-cache /tmp/rm-field-out
+cmp field_sim/field/rmuc2027_v1/terrain.bin /tmp/rm-field-out/terrain.bin
+cmp field_sim/field/rmuc2027_v1/field.json /tmp/rm-field-out/field.json
 ```
 
 1. **读模型**：按装配关系展开 81 个部件实例，三角化（弦高 1 mm）得到 559 万个三角形，
@@ -51,12 +52,12 @@ python3 tools/field_extract/build_field_json.py cache/ field_sim/field/rmuc2027_
 
 ### 与规则手册的核对
 
-提取时自动把模型和手册标注逐项比较，结果保存在
+提取时在已选区域抽样，与手册对应图纸比较。结果保存在
 [`extraction_report.json`](field/rmuc2027_v1/extraction_report.json)：
 
 | 项目 | 手册 | 模型 |
 |---|---|---|
-| 场地长度（§4.1） | 28000 | 28000.0 |
+| 场地外廓（§4.1、图 4-5） | 28,000 × 15,000 mm | 仿真按手册截取，CAD 地面组件 X 跨度约 28,000 mm |
 | 地面倾斜（图 4-6：1°~2°） | 1°~2° | 1.4997° / 1.4994° |
 | 红方堡垒中心 x（图 4-5） | 6571 | 6570 |
 | 基地轴线（图 4-5） | (2411, 7500) | (2390, 7518) |
@@ -65,11 +66,15 @@ python3 tools/field_extract/build_field_json.py cache/ field_sim/field/rmuc2027_
 | 中央高地各层高度（图 4-27） | 200 / 300 / 350 / 360 / 400 | 200 / 300 / 350 / 360 / 400 |
 | 中央高地沿 y 的长度（图 4-27） | 10820 | 10820.0 |
 | 中央高地宽度含两侧 150 挡边（图 4-27） | 7740 + 2 × 150 | 8040 |
-| 梯形高地到制高点（§4.2.4：三级台阶） | 三级 | 200 → 400 → 600 → 800 |
-| 隧道净高（图 4-35 / 4-38） | 200~260 | 250 / 250 / 305 |
+| 梯形高地到制高点（§4.2.4、图 4-17） | 三级，到约 800 mm | 200 → 400 → 600 → 800 mm |
+| 公路隧道净空（图 4-35，剖面 A） | 260 mm | 增益区多边形内有顶格最小值 260 mm，中位数 305 mm |
+| 近／远高地隧道净空（图 4-35，剖面 B／图 4-38） | 250 mm | 有顶格最小值均为 249 mm，中位数均为 250 mm |
+| 起伏路段凸起（图 4-37） | 70 mm | 69 mm（选定地面切线） |
 
-基地和前哨站的轴线采用手册数值；模型里量到的主体中心与之相差 20~35 mm，在手册 ±5% 的公差之内。
-原生测试还检查了中心对称：每隔 5 格抽样 42000 格，与对称位置相差超过 6 mm 的不到 1%（来自道具摆放姿态等细节）。
+CAD 地面组件沿 Y 的整体跨度约为 16,003 mm，包含可玩边线之外的区域。分层网格按手册外廓裁切。
+基地和前哨站的轴线采用手册数值。地形中最高部分的截面重心与图纸轴线相距约 28 mm 和 35 mm。
+隧道的净空统计只覆盖增益区多边形内的有顶网格，与图纸的特定剖面标注对应方式不同。
+这些抽样可用于复核提取和仿真碰撞。开口、网格采样和实物公差仍需考虑。原生测试还对称抽查了 42,000 格，其中超过 99% 的高差在 6 mm 内。
 
 ### 没有做或做了简化的地方
 
@@ -79,7 +84,7 @@ python3 tools/field_extract/build_field_json.py cache/ field_sim/field/rmuc2027_
 - 围挡在模型里没有建模：场地边界一律当作不可越过的墙，弹道 / 视线到边界即止。
 - 增益点轮廓来自 25 mm / 像素的手册插图，精度约一个像素；隧道内部的卡按两端卡之间的带状区域处理。
 - 出生位姿是在启动区内自行选定的 8 个点，手册只规定机器人放在启动区。
-- 模型自身的说明同样适用：它“仅做参考”，与手册或现场不一致时以后者为准。
+- 官方发布帖将 STEP 定义为参考模型。尺寸与结构遇到不一致时，以规则手册和实际场地为准。
 
 ## 引擎模型（工程假设）
 

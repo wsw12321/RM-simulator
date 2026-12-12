@@ -302,7 +302,7 @@ Local C++ engine plus Python loopback bridge and browser Canvas interface. This 
 ## 2026-11-11 · Official field replica (field_sim, plan item 1)
 
 - New independent mode `rmuc2027-field-sim-v1` in `field_sim/`: robots drive on a
-  1:1 replica of the RMUC 2027 battlefield. Existing modes, rule modules and their
+  layered terrain sampled from the RMUC 2027 reference model. Existing modes, rule modules and their
   build IDs are unchanged.
 - Field data `field_sim/field/rmuc2027_v1`: a 20 mm layered height field (ground plus
   the lowest overhang per cell) extracted from the official STEP model

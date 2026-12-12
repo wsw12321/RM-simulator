@@ -46,11 +46,14 @@ Windows：右键 zip →“全部解压缩”，进入解压出的文件夹，�
 | 地址 | 内容 |
 |---|---|
 | `/` | 主页（原双机战斗沙盒，可跳转到其他模式） |
+| `/field.html`、`/garage.html` | 参考场地驾驶和本机车辆配置 |
 | `/lab.html` | 2027 规则全流程实验对局回放 |
 | `/roster.html` | 可配置多机器人战术场景 |
 | `/tactical.html` | 双机交火与目标争夺 |
 | `/combat.html` | 过滤观测的双机策略对战 |
 | `/layered.html`、`/arena.html` | 分层移动实验、分层地图校准工作台 |
+
+场地数据的来源、署名和使用范围随包放在 `field_sim/field/rmuc2027_v1/NOTICE.md`。
 
 ## 命令行工具
 

@@ -27,6 +27,21 @@ class FieldData(unittest.TestCase):
         self.assertEqual(count, doc['terrain']['overhang_cells'])
         self.assertEqual(len(raw), 28 + nx * ny * 2 + count * 8)
 
+    def test_field_structure_set_and_drawing_checks(self):
+        doc = bridge.field_document()
+        self.assertCountEqual([s['id'] for s in doc['structures']],
+                              ['red_base', 'blue_base', 'red_outpost', 'blue_outpost',
+                               'red_dart_station', 'blue_dart_station', 'energy_mechanism'])
+        report = json.loads((bridge.FIELD_DIR / 'extraction_report.json').read_text(encoding='utf-8'))
+        checks = {item['what']: item for item in report['checks']}
+        self.assertEqual(checks['playable field length and width, mm']['manual'], doc['size_mm'])
+        self.assertEqual(checks['undulating road: bump height above the 200 mm road']['manual'], 70)
+        self.assertEqual(checks['high point deck height']['manual'], 800)
+        tunnel = checks['tunnel headroom at drawing sections, mm']
+        self.assertEqual(tunnel['manual']['road_tunnel_inside_west'], 260)
+        self.assertEqual(tunnel['model']['road_tunnel_inside_west'], 260)
+        self.assertEqual(report['tunnels']['road_tunnel_inside_west']['clearance_mm_median'], 305)
+
     def test_zones_are_point_symmetric_and_unique(self):
         doc = bridge.field_document()
         ids = [z['id'] for z in doc['zones']]
@@ -50,6 +65,12 @@ class FieldData(unittest.TestCase):
         self.assertEqual(prov['step_model']['bytes'], 653443279)
         self.assertEqual(prov['terrain_sha256'], bridge.field_document()['terrain']['sha256'])
         self.assertEqual(prov['manual']['sha256'], '9e2eed9295536c6fd547b62d634df1d5e70a2e1e2250e5dff3521d557e5d54be')
+        manual = ROOT / prov['manual']['file']
+        if manual.is_file():  # optional in the downloadable legacy package
+            self.assertEqual(hashlib.sha256(manual.read_bytes()).hexdigest(), prov['manual']['sha256'])
+        notice = (bridge.FIELD_DIR / prov['notice']).read_text(encoding='utf-8')
+        self.assertIn(prov['step_model']['page'], notice)
+        self.assertIn(prov['step_model']['post_license'], notice)
 
 
 class Session(unittest.TestCase):

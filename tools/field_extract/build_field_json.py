@@ -20,7 +20,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from build_terrain import CELL_MM, LENGTH_MM, NX, NY, WIDTH_MM, MAGIC, fit_frame, floor_z, to_field  # noqa: E402
+from build_terrain import CELL_MM, GROUND_LEAF, LENGTH_MM, NX, NY, WIDTH_MM, MAGIC, fit_frame, floor_z, to_field  # noqa: E402
 
 FIG = 'RMUC 2027 manual V1.0.0 figure 5-23 (printed p102)'
 # kind, team ('red' | 'neutral'), layer, polygon (mm). layer 'under' = only while below an overhang.
@@ -51,9 +51,21 @@ RED_SIDE_ZONES = [
     ('near_tunnel_inside_west', 'tunnel_inside', 'neutral', 'under', [[14749, 1888], [14749, 1188], [15099, 1188], [15099, 1888]]),
     ('near_tunnel_end_b_west', 'tunnel_end', 'neutral', 'any', [[15099, 1888], [15099, 1188], [15923, 1188], [15923, 1888]]),
 ]
-# STEP leaves measured for structure positions: (kind, path fragment).
-STRUCTURES = [('base', '基地_26_0825'), ('outpost', '新前哨战'), ('energy_mechanism', '能量机关'), ('dart_station', '飞镖发射井/')]
-# Manual dimensions checked against the model: (label, source, expected mm, measurement key).
+# OCCT 7.9.3.1 exposes numeric product names for several assemblies in
+# this pinned STEP. Match both the assembly ancestry and product name.
+# The extra labels cover the descriptive names in earlier OCCT caches.
+STRUCTURES = {
+    'base': lambda path: '基地_26_0825' in path,
+    'outpost': lambda path: ('0_中央高地总装' in path and '0005' in path)
+    or any('新前哨战' in part for part in path),
+    'energy_mechanism': lambda path: ('0_装配区总装' in path and '0001' in path)
+    or any('能量机关' in part for part in path),
+    'dart_station': lambda path: ('0011' in path and any(
+        part in ('红飞镖发射井_木质结构', '蓝飞镖发射井_木质结构') for part in path))
+    or '飞镖发射井' in path,
+}
+STRUCTURE_TEAMS = {'base': ('red', 'blue'), 'outpost': ('red', 'blue'),
+                   'energy_mechanism': ('neutral',), 'dart_station': ('red', 'blue')}
 SPAWN_RING_MM = 1250  # ENGINEERING: distance of the four start poses from the base centre
 
 
@@ -96,9 +108,8 @@ def main():
     # ---- structures, measured on the model
     boxes = {}
     for leaf in meta['leaves']:
-        name = '/'.join(leaf['path'])
-        for kind, fragment in STRUCTURES:
-            if fragment in name and leaf['triangles']:
+        for kind, matches in STRUCTURES.items():
+            if matches(leaf['path']) and leaf['triangles']:
                 p = to_field(arrays[f"t{leaf['leaf']}"], frame).reshape(-1, 3)
                 team = 'red' if p[:, 0].mean() < LENGTH_MM / 2 else 'blue'
                 key = (kind, team) if kind != 'energy_mechanism' else (kind, 'neutral')
@@ -106,6 +117,11 @@ def main():
                 if key in boxes:
                     lo, hi = np.minimum(lo, boxes[key][0]), np.maximum(hi, boxes[key][1])
                 boxes[key] = (lo, hi)
+    expected = {(kind, team) for kind, teams in STRUCTURE_TEAMS.items() for team in teams}
+    if boxes.keys() != expected:
+        missing = sorted(expected - boxes.keys())
+        extra = sorted(boxes.keys() - expected)
+        raise ValueError(f"STEP structure names did not resolve: missing={missing}, extra={extra}")
     structures = []
     for (kind, team), (lo, hi) in sorted(boxes.items()):
         c = (lo + hi) / 2
@@ -114,9 +130,8 @@ def main():
         structures.append({'id': f'{team}_{kind}' if team != 'neutral' else kind, 'kind': kind, 'team': team,
                            'center_mm': [int(round(c[0])), int(round(c[1]))],
                            'bbox_mm': [[int(round(v)) for v in lo], [int(round(v)) for v in hi]], 'source': 'STEP model'})
-    # Bases and outposts: the manual dimensions the vertical axis (figure 4-5: 25589 / 17024 from the
-    # red baseline, 7500 / 3600 from the long side). The model agrees within the stated tolerance;
-    # the measured axis (centroid of the tallest tenth of the body) is kept for the report.
+    # Bases and outposts use the manual axes (figure 4-5). Record the
+    # centroid of the tallest tenth separately as a sample from the terrain.
     top = np.full(NX * NY, np.nan)
     top[over_idx] = over_t
     top = top.reshape(NY, NX) - floor_z((np.arange(NY) + 0.5) * CELL_MM)[:, None]
@@ -131,7 +146,6 @@ def main():
             if s_['kind'] == kind:
                 s_['center_mm'] = [ax, ay] if s_['team'] == 'red' else [LENGTH_MM - ax, WIDTH_MM - ay]
                 s_['source'] = 'axis: manual figure 4-5; bbox: STEP model'
-    asymmetry = axis_report
 
     # ---- zones
     zones = []
@@ -166,8 +180,6 @@ def main():
         spawns[team] = poses
 
     # ---- checks against manual dimensions
-    def height_at(x, y):
-        return float(rel[int(y // CELL_MM), int(x // CELL_MM)])
     def plateau(mask):
         v, c = np.unique(np.rint(rel[mask] / 5) * 5, return_counts=True)
         return [int(x) for x in v[np.argsort(-c)[:6]]]
@@ -189,8 +201,13 @@ def main():
             tunnels[z['id']] = {'roofed_cells': int(sel.sum()), 'zone_cells': int(cells.sum()),
                                 'clearance_mm_median': float(np.median(clear)) if len(clear) else None,
                                 'clearance_mm_min': float(clear.min()) if len(clear) else None}
+    floor_leaf = next(l['leaf'] for l in meta['leaves'] if any(GROUND_LEAF in part for part in l['path']))
+    cad_floor = to_field(arrays[f't{floor_leaf}'], frame)
+    floor_bounds = [round(float(dim), 1) for dim in np.ptp(cad_floor, axis=(0, 1))[:2]]
     checks = [
-        {'what': 'field length', 'source': '§4.1, figure 4-5', 'manual': 28000, 'model': round(float(arrays['t0'][:, :, 0].max() - arrays['t0'][:, :, 0].min()), 1)},
+        {'what': 'playable field length and width, mm', 'source': '§4.1, figure 4-5',
+         'manual': [28000, 15000], 'model': [LENGTH_MM, WIDTH_MM], 'cad_floor_component_span': floor_bounds,
+         'note': 'The grid is clipped to manual dimensions. The whole CAD floor component extends past the long sides.'},
         {'what': 'floor tilt, degrees (both halves)', 'source': 'figure 4-6: 1°~2°', 'manual': '1..2', 'model': [round(v, 4) for v in frame['tilt_deg']]},
         {'what': 'red fortress centre x', 'source': 'figure 4-5 (6571)', 'manual': 6571, 'model': round(float((fort_x.min() + fort_x.max()) / 2))},
         {'what': 'base axis (x, y)', 'source': 'figure 4-5 (25589 mirrored, 7500)', 'manual': manual_axis['base'], 'model': axis_report['base']['model_tallest_part_centroid_mm']},
@@ -201,9 +218,13 @@ def main():
         {'what': 'central highland extent along y', 'source': 'figure 4-27 (10820)', 'manual': 10820, 'model': round(float(cy.max() - cy.min()), 1)},
         {'what': 'central highland width incl. two 150 mm edges', 'source': 'figure 4-27 (7740 + 2 x 150)', 'manual': 8040, 'model': round(float(xs_central.max() - xs_central.min() + CELL_MM))},
         {'what': 'steps from trapezoid highland to high point', 'source': '§4.2.4: three steps', 'manual': 'three steps', 'model': stairs},
-        {'what': 'undulating road: bump height above the 200 mm road', 'source': 'figure 4-36/4-37 (no number readable)', 'manual': None, 'model': round(float(bumps.max() - bumps.min()), 1)},
-        {'what': 'high point deck height', 'source': 'model only', 'manual': None, 'model': round(float(np.median(high)), 1)},
-        {'what': 'tunnel clearances', 'source': 'figure 4-35 (road tunnel 200/260), figure 4-38', 'manual': '200..260', 'model': {k: v['clearance_mm_median'] for k, v in tunnels.items()}},
+        {'what': 'undulating road: bump height above the 200 mm road', 'source': 'figure 4-37 (70)', 'manual': 70, 'model': round(float(bumps.max() - bumps.min()), 1)},
+        {'what': 'high point deck height', 'source': 'figure 4-17, section B-B (~800)', 'manual': 800,
+         'model': round(float(np.median(high)), 1)},
+        {'what': 'tunnel headroom at drawing sections, mm', 'source': 'figure 4-35 sections A and B, figure 4-38',
+         'manual': {'road_tunnel_inside_west': 260, 'far_tunnel_inside_west': 250, 'near_tunnel_inside_west': 250},
+         'model': {k: v['clearance_mm_min'] for k, v in tunnels.items()},
+         'note': 'Model statistics cover only roofed cells inside each approximate zone, not the exact drawing section. Figure 4-35 section A labels the road elevation as 200 mm.'},
     ]
     terrain_sha = hashlib.sha256((out / 'terrain.bin').read_bytes()).hexdigest()
     field = {
@@ -217,9 +238,11 @@ def main():
         'structures': structures, 'zones': zones, 'spawns': spawns,
     }
     (out / 'field.json').write_text(json.dumps(field, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    report = {'frame': frame, 'structure_asymmetry_mm': asymmetry, 'tunnels': tunnels, 'checks': checks}
-    (cache / 'field_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(json.dumps(report, ensure_ascii=False, indent=1))
+    rounded_frame = {k: [round(x, 6) for x in v] if isinstance(v, list) else round(v, 6) for k, v in frame.items()}
+    report = {'frame': rounded_frame, 'structure_axis_comparison_mm': axis_report, 'tunnels': tunnels, 'checks': checks}
+    report_json = json.dumps(report, ensure_ascii=False, indent=1)
+    (out / 'extraction_report.json').write_text(report_json + '\n', encoding='utf-8')
+    print(report_json)
 
 
 if __name__ == '__main__':
