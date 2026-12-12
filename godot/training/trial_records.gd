@@ -2,6 +2,7 @@ extends RefCounted
 ## Versioned, local-only; replace atomically so failed saves never destroy a record.
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const Courses := preload("res://training/trial_courses.gd")
+const Score := preload("res://training/trial_score.gd")
 const FILE_PATH := "user://driving_trial_records.cfg"
 const SETTINGS := "settings"
 const MAX_FILE_BYTES := 512 * 1024
@@ -65,7 +66,7 @@ func consider(course_id: String, seconds: float, raw_splits: Variant = null, raw
 	if not gate_counts.has(course_id) or not qualifies(seconds):
 		return {"improved": false, "saved": false}
 	var previous := best(course_id)
-	if previous > 0.0 and score_ms(seconds) >= score_ms(previous):
+	if previous > 0.0 and Score.milliseconds(seconds) >= Score.milliseconds(previous):
 		return {"improved": false, "saved": true}
 	var staged := records.duplicate(true)
 	staged[course_id] = {
@@ -79,12 +80,7 @@ func consider(course_id: String, seconds: float, raw_splits: Variant = null, raw
 	return {"improved": true, "saved": true}
 
 static func qualifies(seconds: float) -> bool:
-	return is_finite(seconds) and seconds > 0.0 and seconds <= MAX_RECORD_SECONDS
-
-static func score_ms(seconds: float) -> int:
-	# Fixed-step addition and config round trips can differ at sub-nanosecond
-	# precision. Rank to the same resolution as the debrief; keep raw ghost times.
-	return roundi(seconds * 1000.0)
+	return is_finite(seconds) and seconds > 0.0 and seconds <= MAX_RECORD_SECONDS and Score.milliseconds(seconds) > 0
 
 static func validated_splits(raw: Variant, gate_count: int, seconds: float) -> PackedFloat64Array:
 	if not raw is PackedFloat64Array and not raw is Array:

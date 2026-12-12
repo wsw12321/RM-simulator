@@ -122,7 +122,7 @@ func _test_scene() -> void:
 		game.hud.ghost_button.button_pressed = false
 		check(not game.ghost.visible, "toggle instantly hides ghost")
 		await _drive_to_finish(game, 1.0)
-		check(game.has_split and game.last_split_delta < 0.0, "course %s compares against pre-run best and marks ahead" % id)
+		check(game.has_split and game.last_split_delta_ms < 0, "course %s compares against pre-run best and marks ahead" % id)
 		check(game.records.best(id) < elapsed, "faster run replaces stored best")
 		print("GHOST_COURSE id=%s measured=%.2fs previous=%.2fs samples=%d" % [id, game.records.best(id), elapsed, samples.size() / 4])
 	game.select_course(0)
@@ -131,7 +131,7 @@ func _test_scene() -> void:
 	game.recover_driver()
 	await _drive_to_finish(game, 1.0)
 	check(game.state.phase == State.Phase.FINISHED and game.capture.samples.is_empty(), "penalized/recovered run does not store moving ghost")
-	check(game.has_split and game.last_split_delta > 0.0, "penalty is included in behind split")
+	check(game.has_split and game.last_split_delta_ms > 0, "penalty is included in behind split")
 	game.queue_free()
 	await process_frame
 

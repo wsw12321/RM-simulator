@@ -5,6 +5,7 @@ const State := preload("res://training/trial_state.gd")
 const Courses := preload("res://training/trial_courses.gd")
 const Report := preload("res://training/trial_report.gd")
 const Records := preload("res://training/trial_records.gd")
+const Score := preload("res://training/trial_score.gd")
 var checks := 0
 var failures := 0
 var notifications := 0
@@ -65,6 +66,15 @@ func _rules() -> void:
 	var at_boundary := Report.build(course, stepped, 11.0, PackedFloat64Array(), {}, false)
 	_check(at_boundary.total_ms == 11000 and at_boundary.medal == "SILVER", "repeated physics ticks do not misclassify the inclusive silver boundary")
 	_check(at_boundary.record_status == "TIED", "negligible physics drift is not an improvement or slowdown")
+	_check(Score.clock(59999) == "00:59.999" and Score.clock(60000) == "01:00.000", "ranked clock carries across the minute at its own precision")
+	_check(not Records.qualifies(0.0004), "a time that rounds to zero cannot become a record")
+	for layout in Courses.all():
+		var gold := Score.milliseconds(layout.gold)
+		var silver := Score.milliseconds(layout.silver)
+		var first_below_gold := Score.medal_result(gold + 1, gold, silver)
+		var first_below_silver := Score.medal_result(silver + 1, gold, silver)
+		_check(Score.medal_result(gold, gold, silver).medal == "GOLD" and first_below_gold == {"medal": "SILVER", "target": "GOLD", "gap_ms": 1}, layout.id + " uses its inclusive gold limit")
+		_check(Score.medal_result(silver, gold, silver).medal == "SILVER" and first_below_silver == {"medal": "COMPLETE", "target": "SILVER", "gap_ms": 1}, layout.id + " uses its inclusive silver limit")
 	var durable := Records.new(path)
 	_check(durable.consider("flow-v1", stepped.total(), stepped.splits).saved, "fixed-step best can be stored")
 	var reloaded := Records.new(path)
@@ -188,6 +198,7 @@ func _compare_with_native(game: Node3D, report: Dictionary, description: String)
 	if not available:
 		return
 	_check(report.course_id == game.course.id and report.total_ms == roundi(game.state.total() * 1000.0), description + " matches real total and course")
+	_check(game.hud.timer_label.text == Score.clock(report.total_ms), description + " freezes the exact ranked time on the track HUD")
 	_check(report.split_rows.size() == game.state.next_gate, description + " has exactly the real gate attempts")
 	for i in range(report.split_rows.size()):
 		_check(report.split_rows[i].gate == i + 1 and report.split_rows[i].elapsed_ms == roundi(game.state.splits[i] * 1000.0), description + " uses the actual native gate timestamp")

@@ -81,12 +81,6 @@ msgstr "分段  —"
 msgid "SPLIT  TIED"
 msgstr "分段  持平"
 
-msgid "%.2fs ahead"
-msgstr "领先 %.2f秒"
-
-msgid "%.2fs behind"
-msgstr "落后 %.2f秒"
-
 msgid "01 / FLOW"
 msgstr "01 / 流线"
 
@@ -276,6 +270,18 @@ msgstr "奖牌门槛"
 
 msgid "Gold ≤ %s  ·  Silver ≤ %s"
 msgstr "金牌 ≤ %s  ·  银牌 ≤ %s"
+
+msgid "Gold ≤ %s"
+msgstr "金牌 ≤ %s"
+
+msgid "Silver ≤ %s"
+msgstr "银牌 ≤ %s"
+
+msgid "%s faster for Gold"
+msgstr "再快 %s可获金牌"
+
+msgid "%s faster for Silver"
+msgstr "再快 %s可获银牌"
 
 msgid "Gold target met. %s under the limit."
 msgstr "达到金牌门槛，快了 %s。"

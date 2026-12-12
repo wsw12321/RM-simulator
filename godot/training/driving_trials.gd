@@ -14,6 +14,7 @@ const Lesson := preload("res://training/trial_lesson.gd")
 const CrossoverArt := preload("res://training/crossover_track_art.gd")
 const PracticeControls := preload("res://training/trial_practice_controls.gd")
 const TrialReport := preload("res://training/trial_report.gd")
+const Score := preload("res://training/trial_score.gd")
 
 var state := State.new()
 var courses: Array[Dictionary] = Courses.all()
@@ -53,7 +54,7 @@ var ghost: Node3D
 var capture := GhostPath.new()
 var ghost_track := PackedFloat32Array()
 var comparison_splits := PackedFloat64Array()
-var last_split_delta := 0.0
+var last_split_delta_ms := 0
 var has_split := false
 var ghost_enabled := false
 var ghost_save_note := ""
@@ -137,7 +138,7 @@ func _load_course() -> void:
 	ghost_track = PackedFloat32Array()
 	comparison_splits = PackedFloat64Array()
 	capture = GhostPath.new()
-	last_split_delta = 0.0
+	last_split_delta_ms = 0
 	has_split = false
 	lesson.reset(course.spawn, camera_yaw)
 	state.reset(course.gates.size(), not free_practice)
@@ -232,7 +233,7 @@ func _gate_entered(index: int, body: Node3D) -> void:
 	if body != driver or (tutorial and lesson.step != Lesson.Step.GATES):
 		return
 	if state.phase == State.Phase.RUNNING and index == state.next_gate and index < comparison_splits.size():
-		last_split_delta = state.total() - comparison_splits[index]
+		last_split_delta_ms = Score.milliseconds(state.total()) - Score.milliseconds(comparison_splits[index])
 		has_split = true
 	if state.accept_gate(index):
 		# The gate center is a clear, reproducible recovery point. It does not award another gate.
@@ -323,7 +324,7 @@ func _present_hud() -> void:
 			message = _finish_text()
 	if hud != null:
 		hud.refresh(state, records.best(course.id), message + ("  |  " + tr(ghost_save_note) if not ghost_save_note.is_empty() else ""))
-		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta)
+		hud.refresh_comparison(ghost_enabled, not records.best_ghost(course.id).is_empty(), has_split, last_split_delta_ms)
 		practice_controls.present(hud, state, false, false)
 
 func _practice_message() -> String:
@@ -435,7 +436,7 @@ func _finish_text() -> String:
 	var report := _finish_report
 	if report.is_empty():
 		return ""
-	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(report.medal), State.format_time(float(report.total_ms) / 1000.0), report.contacts, report.recoveries]
+	var text := tr("%s  %s  |  %d contacts / %d recoveries") % [tr(report.medal), Score.clock(report.total_ms), report.contacts, report.recoveries]
 	if report.save_status == "FAILED":
 		text += "  |  " + tr("Best time could not be saved")
 	elif report.save_status == "SAVED":

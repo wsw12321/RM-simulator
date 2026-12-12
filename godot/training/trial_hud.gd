@@ -4,6 +4,7 @@ const Mark := preload("res://visual/pitwall_mark.gd")
 const TouchPad := preload("res://training/trial_touch_pad.gd")
 const HoldButton := preload("res://training/trial_hold_button.gd")
 const State := preload("res://training/trial_state.gd")
+const Score := preload("res://training/trial_score.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
 const Logbook := preload("res://training/trial_logbook.gd")
 const Atlas := preload("res://training/trial_route_atlas.gd")
@@ -394,17 +395,17 @@ func refresh(state: RefCounted, best: float, message: String) -> void:
 	restart_button.visible = not logbook_button.visible
 	start_button.text = _caption("Start run")
 	recover_button.text = _caption("Recover +3s [R]")
-	timer_label.text = State.format_time(state.total())
+	timer_label.text = Score.clock(Score.milliseconds(state.total())) if state.phase == State.Phase.FINISHED else State.format_time(state.total())
 	detail_label.text = tr("GATES %02d / %02d   +%.0fs") % [state.next_gate, state.gate_count, state.penalty]
-	best_label.text = tr("BEST  %s") % (State.format_time(best) if best > 0.0 else "--:--.--")
+	best_label.text = tr("BEST  %s") % (Score.clock(Score.milliseconds(best)) if best > 0.0 else "--:--.---")
 	status_label.text = message
 	start_button.visible = state.phase == State.Phase.READY
 	pause_button.visible = state.phase in [State.Phase.COUNTDOWN, State.Phase.RUNNING, State.Phase.PAUSED]
 	pause_button.text = _caption("Resume [P]") if state.phase == State.Phase.PAUSED else _caption("Pause [P]")
 	recover_button.disabled = state.phase != State.Phase.RUNNING
 
-func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: float) -> void:
-	var snapshot := [enabled, available, has_split, delta]
+func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta_ms: int) -> void:
+	var snapshot := [enabled, available, has_split, delta_ms]
 	if snapshot == comparison_cache:
 		return
 	comparison_cache = snapshot
@@ -414,12 +415,12 @@ func refresh_comparison(enabled: bool, available: bool, has_split: bool, delta: 
 	if not has_split:
 		split_label.text = tr("SPLIT  —")
 		split_label.add_theme_color_override("font_color", Color("adc1ce"))
-	elif absf(delta) < 0.005:
+	elif delta_ms == 0:
 		split_label.text = tr("SPLIT  TIED")
 		split_label.add_theme_color_override("font_color", Color("adc1ce"))
 	else:
-		var ahead := delta < 0.0
-		split_label.text = (tr("%.2fs ahead") if ahead else tr("%.2fs behind")) % absf(delta)
+		var ahead := delta_ms < 0
+		split_label.text = (tr("%s ahead") if ahead else tr("%s behind")) % Score.seconds_text(absi(delta_ms))
 		split_label.add_theme_color_override("font_color", Color("83e2cc") if ahead else Color("ffc178"))
 
 func _caption(full: String) -> String:

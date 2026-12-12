@@ -30,7 +30,7 @@ func _run() -> void:
 		return
 	var fixture := ConfigFile.new()
 	fixture.set_value("flow-v1","best_seconds",9.654)
-	fixture.set_value("crossover-v1","best_seconds",15.125)
+	fixture.set_value("crossover-v1","best_seconds",15.001)
 	_check(fixture.save(path) == OK,"isolated timed record fixture")
 	before = FileAccess.get_file_as_bytes(path)
 	game.record_file = path
@@ -40,6 +40,7 @@ func _run() -> void:
 	_check(game.state.phase == State.Phase.READY and game.course.id != "crossover-v1", "training opens ready without starting the route")
 	await _tap_screen(hud.logbook_button)
 	_check(logbook.is_visible_in_tree() and logbook.route_buttons.size() == 4 and logbook.count_label.text == "2 / 4 已有记录", "all four routes shown with only two valid times")
+	_check(logbook.time_labels[3].text == "00:15.001" and logbook.status_labels[3].text == "本机最佳 · 银牌" and logbook.goal_labels[3].text == "再快 0.001 秒可获金牌", "standalone logbook distinguishes a one-millisecond gold miss")
 	_check(not hud.start_button.is_visible_in_tree(), "logbook prevents click-through to Start")
 	await _capture("score-logbook-sheet-640")
 	await _tap_screen(logbook.route_buttons[3])

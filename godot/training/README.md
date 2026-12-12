@@ -33,7 +33,7 @@ godot --path godot res://scenes/driving_trials.tscn
 
 - **路线图册 / Route atlas**：逐门查看当前赛道的方向和地形。关闭图册后仍在待发车状态。
 - **自由练习 / Free practice**：在四条赛道上无计时练车，保留检查点顺序，不写入成绩或影迹。可以回到同一条赛道的计时模式。
-- **成绩簿 / Logbook**：并排显示四条赛道现有的本机计时纪录。可从这里选赛道，选中后仍需手动发车。
+- **成绩簿 / Logbook**：显示四条赛道的本机最佳用时、完赛评级和下一档奖牌所需的进步。没有成绩时显示银牌门槛。正式成绩、奖牌门槛与分段对比按毫秒显示，计时中的跑表按百分之一秒刷新。可从成绩簿选赛道，选中后仍需手动发车。
 
 ## 赛后复盘
 
@@ -91,6 +91,8 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost
 ```
 
 预期 `DRIVING_GHOST_OK checks=65 courses=4`，真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+
+用图形模式运行 `res://tests/training/logbook_render.gd` 可检查中英文成绩、毫秒奖牌边界、窄屏布局、键盘焦点与触屏选赛道。测试预期输出 `DRIVING_LOGBOOK_OK`，只读取隔离的测试成绩文件。
 
 驾驶入门入口级回归：
 

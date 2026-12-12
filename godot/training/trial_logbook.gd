@@ -4,10 +4,13 @@ signal dismissed
 signal course_chosen(index: int)
 
 const Language := preload("res://ui/interface_language.gd")
-const State := preload("res://training/trial_state.gd")
+const Score := preload("res://training/trial_score.gd")
+const Records := preload("res://training/trial_records.gd")
 const PAPER := Color("e3eee9")
 const MUTED := Color("9ab1b3")
 const MINT := Color("82dfb7")
+const GOLD := Color("ffd489")
+const SILVER := Color("baddf1")
 
 var card: PanelContainer
 var margin: MarginContainer
@@ -21,6 +24,7 @@ var route_buttons: Array[Button] = []
 var time_labels: Array[Label] = []
 var status_labels: Array[Label] = []
 var route_labels: Array[Label] = []
+var goal_labels: Array[Label] = []
 
 func _ready() -> void:
 	name = "TrainingLogbook"
@@ -71,6 +75,7 @@ func open_sheet(courses: Array[Dictionary], active: int, best_for_course: Callab
 	time_labels.clear()
 	status_labels.clear()
 	route_labels.clear()
+	goal_labels.clear()
 	kicker.text = _copy("LOGBOOK  /  ON THIS DEVICE", "驾驶档案  /  仅此设备")
 	heading.text = _copy("Training progress","训练进度")
 	close_button.text = _copy("Close","关闭")
@@ -79,10 +84,10 @@ func open_sheet(courses: Array[Dictionary], active: int, best_for_course: Callab
 	for i in courses.size():
 		var course := courses[i]
 		var best := float(best_for_course.call(course.id))
-		var valid := is_finite(best) and best > 0.0
+		var valid := Records.qualifies(best)
 		if valid:
 			saved += 1
-		_course_row(course,i,i==active,best if valid else 0.0)
+		_course_row(course,i,i==active,Score.milliseconds(best) if valid else 0)
 	count_label.text = (_copy("%d / %d recorded","%d / %d 已有记录")) % [saved,courses.size()]
 	var loop: Array[Button] = [close_button]
 	loop.append_array(route_buttons)
@@ -97,7 +102,7 @@ func open_sheet(courses: Array[Dictionary], active: int, best_for_course: Callab
 	_fit()
 	route_buttons[clampi(active,0,route_buttons.size()-1)].grab_focus()
 
-func _course_row(data: Dictionary, index: int, active: bool, best: float) -> void:
+func _course_row(data: Dictionary, index: int, active: bool, best_ms: int) -> void:
 	var sheet := _panel(Color("1c3b40") if active else Color("162f39"),Color("77b3a6") if active else Color("2b4650"),6,5)
 	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows.add_child(sheet)
@@ -111,25 +116,46 @@ func _course_row(data: Dictionary, index: int, active: bool, best: float) -> voi
 	var title := _label(fact,16,PAPER)
 	title.text = tr(data.title)
 	route_labels.append(title)
-	var secondary := _label(fact,12,MINT if active else MUTED)
+	var details := HBoxContainer.new()
+	details.add_theme_constant_override("separation", 8)
+	fact.add_child(details)
+	var secondary := _label(details,12,MINT if active else MUTED)
 	secondary.text = (_copy("%d gates","%d 道门") % data.gates.size())
 	if active:
 		secondary.text += _copy("  ·  Current","  ·  当前赛道")
+	var gold_ms := Score.milliseconds(data.gold)
+	var silver_ms := Score.milliseconds(data.silver)
+	var has_record := best_ms > 0
+	var progress := Score.medal_result(best_ms, gold_ms, silver_ms) if has_record else {}
+	var goal := _label(details, 12, MUTED)
+	goal.text = tr("Silver ≤ %s") % Score.seconds_text(silver_ms)
+	if has_record:
+		if progress.medal == "GOLD":
+			goal.text = tr("Gold ≤ %s") % Score.seconds_text(gold_ms)
+		else:
+			var goal_template := tr("%s faster for Gold") if progress.target == "GOLD" else tr("%s faster for Silver")
+			goal.text = goal_template % Score.seconds_text(progress.gap_ms)
+	goal_labels.append(goal)
 	var tempo := VBoxContainer.new()
 	tempo.add_theme_constant_override("separation",0)
 	tempo.custom_minimum_size.x = 96
 	line.add_child(tempo)
-	var best_caption := _label(tempo,12,MUTED)
+	var caption_color := MUTED
+	if has_record:
+		caption_color = GOLD if progress.medal == "GOLD" else (SILVER if progress.medal == "SILVER" else MINT)
+	var best_caption := _label(tempo,12,caption_color)
 	best_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	best_caption.text = _copy("Local best","本机最佳") if best > 0.0 else _copy("No timed record","暂无成绩")
+	best_caption.text = _copy("No timed record","暂无成绩")
+	if has_record:
+		best_caption.text = "%s · %s" % [_copy("Local best","本机最佳"), tr(progress.medal)]
 	status_labels.append(best_caption)
-	var best_value := _label(tempo,17,MINT if best > 0.0 else MUTED)
+	var best_value := _label(tempo,17,PAPER if has_record else MUTED)
 	best_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	best_value.text = State.format_time(best) if best > 0.0 else "—"
+	best_value.text = Score.clock(best_ms) if has_record else "—"
 	time_labels.append(best_value)
 	var choose := _button("ChooseCourse%02d" % (index+1))
 	choose.text = _copy("Keep" if active else "Choose","保留" if active else "选择")
-	choose.tooltip_text = "%s · %s: %s" % [title.text,best_caption.text,best_value.text]
+	choose.tooltip_text = "%s · %s %s · %s" % [title.text,best_caption.text,best_value.text,goal.text]
 	choose.pressed.connect(func(): course_chosen.emit(index))
 	line.add_child(choose)
 	route_buttons.append(choose)
