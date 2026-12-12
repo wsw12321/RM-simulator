@@ -36,6 +36,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     parser.add_argument("--project", type=Path, default=Path("godot"))
+    parser.add_argument("--standalone", action="store_true", help="Run an export with its embedded project")
+    parser.add_argument("--graphical", action="store_true", help="Use the active display and renderer")
     entry = parser.add_mutually_exclusive_group(required=True)
     entry.add_argument("--script")
     entry.add_argument("--scene")
@@ -49,7 +51,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--fixed-fps requires a positive rate and a runnable script/scene")
     if args.timeout <= 0 or (args.frames is not None and args.frames <= 0):
         parser.error("timeout and frame count must be positive")
-    command = [args.godot, "--headless", "--path", str(args.project), "--audio-driver", "Dummy"]
+    if args.import_only and (args.standalone or args.graphical):
+        parser.error("--import-only requires the headless editor")
+    command = [args.godot]
+    if not args.graphical:
+        command.append("--headless")
+    if not args.standalone:
+        command += ["--path", str(args.project)]
+    command += ["--audio-driver", "Dummy"]
     if args.import_only:
         command += ["--editor", "--quit"]
     else:
@@ -58,7 +67,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         command += ["--fixed-fps", str(args.fixed_fps)]
     if args.frames is not None:
         command += ["--quit-after", str(args.frames)]
-    environment = dict(os.environ, RM_HEADLESS_SMOKE="1")
+    environment = dict(os.environ)
+    if args.graphical:
+        environment.pop("RM_HEADLESS_SMOKE", None)
+    else:
+        environment["RM_HEADLESS_SMOKE"] = "1"
     try:
         result = subprocess.run(command, env=environment, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, timeout=args.timeout,

@@ -295,6 +295,34 @@ jobs:
           grep -Fq "rmuc-tactics-lab-godot-windows-x86_64.zip" SHA256SUMS.txt
           grep -Fq "rmuc-tactics-lab-godot-linux-x86_64.tar.gz" SHA256SUMS.txt
           grep -Fq "rmuc-tactics-lab-godot-android-arm64.apk" SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+
+      - name: Verify the standalone Linux game with a software renderer
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LP_NUM_THREADS: '3'
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install -y xvfb xauth libgl1-mesa-dri
+          fi
+          runtime="$RUNNER_TEMP/rm-standalone-qa"
+          mkdir -p "$runtime"
+          tar -xzf dist/godot/rmuc-tactics-lab-godot-linux-x86_64.tar.gz -C "$runtime"
+          cd "$runtime"
+          export XDG_DATA_HOME="$runtime/user-data"
+          run_standalone_probe() {
+            xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' \
+              python "$GITHUB_WORKSPACE/tools/check_godot_probe.py" \
+              --godot "$runtime/rmuc-tactics-lab-godot-linux-x86_64" \
+              --standalone --graphical --script "res://tests/$1.gd" --expect "$2" --timeout 90
+          }
+          run_standalone_probe pitwall_qa GODOT_PITWALL_OK
+          run_standalone_probe training/full_driving_preview_flow FULL_DRIVING_PREVIEW_OK
+          run_standalone_probe training/visual_atlas_preview_flow VISUAL_ATLAS_PREVIEW_OK
+          run_standalone_probe training/score_logbook_preview_flow SCORE_LOGBOOK_PREVIEW_OK
 
       - name: Upload Godot artifacts
         id: packages

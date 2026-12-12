@@ -1,5 +1,6 @@
 """The CI wrapper must not turn a Godot error + exit(0) into a green check."""
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -52,6 +53,25 @@ class ProbeValidationTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][0], "/tmp/godot editor")
         self.assertEqual(run.call_args.args[0][-2:], ["--quit-after", "12"])
         self.assertEqual(run.call_args.kwargs["env"]["RM_HEADLESS_SMOKE"], "1")
+
+    @patch.dict(os.environ, {"RM_HEADLESS_SMOKE": "1"})
+    @patch.object(probe.subprocess, "run")
+    def test_standalone_graphical_uses_embedded_project(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="PASS\n")
+        self.assertEqual(probe.main([
+            "--godot", "/tmp/standalone-game", "--standalone", "--graphical",
+            "--script", "res://tests/probe.gd", "--expect", "PASS",
+        ]), 0)
+        self.assertEqual(run.call_args.args[0], [
+            "/tmp/standalone-game", "--audio-driver", "Dummy", "--script", "res://tests/probe.gd",
+        ])
+        self.assertNotIn("RM_HEADLESS_SMOKE", run.call_args.kwargs["env"])
+
+    def test_import_requires_the_headless_editor(self):
+        for option in ("--standalone", "--graphical"):
+            with self.subTest(option=option), self.assertRaises(SystemExit) as error:
+                probe.main([option, "--import-only"])
+            self.assertEqual(error.exception.code, 2)
 
 
 if __name__ == "__main__":

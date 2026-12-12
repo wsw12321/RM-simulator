@@ -1,43 +1,26 @@
-# RM-simulator Godot 重构状态
+# RM-simulator Godot 开发状态
 
-更新时间：2026-11-23
+更新于 2026-12-13。
 
-## 当前结论
+## 当前主线
 
-项目已完成从原有实验性 Web/桥接入口到 Godot 4 原生 3D 游戏客户端的第一阶段迁移。当前主线提交为 `4a20c393`，对应 PR #9 的合并结果。
+[PR #41](https://github.com/wsw12321/RM-simulator/pull/41) 汇总原生 Godot 4.3 游戏的 25 个前序功能与构建 PR，保留它们的提交历史。旧版 C++／Python／浏览器实验工具仍是独立入口。
 
-本阶段按最新要求，以“可直接运行的 3D 游戏”为目标，不再把确定性回放、事件表或旧 Web 交互作为新客户端的核心约束。Godot 场景使用原生 Node3D、CharacterBody3D/Area3D、碰撞体、平滑运动、投射物、轨道相机和触控输入。
+- 原生 3D 对局从停止的赛前简报进入。两座场地可选，支持练习／标准难度、记分和对局复盘。键鼠、触控和可选手柄共用原生输入，窄屏有独立布局。
+- 驾驶训练包含入门教程和四条路线。可在发车前查看路线图册和本机成绩簿，进入无计时自由练习，或跑计时试炼并回看分段与罚时。
+- 涂装车库、机体和场地美术、局内反馈和音效均已接入。涂装、设置和试炼成绩留在本机。
+- Godot CI 构建 Linux、Windows 和 Android ARM64 预览包，并用独立 Linux 包运行图形检查。正式发布仍由 `v*` 标签触发，发布任务使用同一工作流运行已验证的产物。
 
-## 已完成
+## 验证范围
 
-- Godot 4 原生 3D 场景、俯视战术竞技场和 RMUC 风格视觉展示。
-- 程序化机器人、基地、前哨、能量核心、队伍材质、灯光和 HUD。
-- 平滑的机器人展示运动、炮塔朝向、投射物与碰撞相关节点。
-- 鼠标拖拽旋转、滚轮缩放、触摸拖拽与双指缩放；支持桌面端和 Android 端输入。
-- Godot 主场景、可视化 showcase 场景及无渲染环境 smoke/QA 探针。
-- Linux、Windows 和 Android ARM64 导出配置。
-- CI 自动执行 Godot smoke、场景 QA、桌面导出、Android APK 导出、压缩包和 SHA256 校验。
-- Release workflow 已配置为在 `v*` 标签上发布可下载发行包。
-- PR #9 已完成 rebase、验证并合并到 `main`。
+官方 Godot 4.3 在 Linux 上通过无头回归，以及 X11／Mesa 软件渲染下的原生界面和打包版测试。ARM64 APK 的签名、横屏启动项、打包资源和权限已检查。详情见[整合验证](docs/qa/main-integration/README.md)。
 
-## 待完成
+Windows EXE 已导出，图形运行仍待验收。沿用 Godot 4.3，保留 [#35 原包运行诊断](https://github.com/wsw12321/RM-simulator/pull/35)、[#37 引擎版本对照](https://github.com/wsw12321/RM-simulator/pull/37)和 [#38 隔离场景对照](https://github.com/wsw12321/RM-simulator/pull/38)。Android 真机、覆盖安装和实体手柄仍待验收。本次整合不创建发行标签。
 
-以下内容暂不继续开发，项目按用户要求在本阶段完成后暂停：
+Godot 客户端使用简化赛制和自制场地。官方赛场复刻、完整 RMUC 规则、面向真实机器人的接口和多人联机仍未完成。
 
-- 真实 RMUC 规则、完整战斗系统、地图阻挡和比赛流程的深度实现。
-- 更高质量的角色模型、动画、特效、音频、粒子和性能优化。
-- Android 真机兼容性、不同屏幕比例和输入手感的实机验收。
-- 多人联机、网络同步、存档、设置菜单和完整发行说明。
-- 基于真实美术资源替换当前程序化占位资产。
-- 创建并发布正式版本标签（例如 `v0.0.1`）。
+## 入口
 
-## 运行与构建
-
-详见：
-
-- [`godot/README.md`](godot/README.md)
-- [`godot/BRIDGE.md`](godot/BRIDGE.md)
-- [`ANDROID.md`](ANDROID.md)
-- [`RUNNING.md`](RUNNING.md)
-
-本文件只记录当前阶段的交付边界，不代表待完成项目已经排期或自动执行。
+- [Godot 运行与设置](godot/README.md)
+- [驾驶试炼](godot/training/README.md)
+- [旧版工具及开发计划](README.md)
