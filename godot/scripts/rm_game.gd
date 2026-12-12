@@ -78,6 +78,14 @@ func _ready() -> void:
     add_child(controls)
     controls.bind_game(self)
     hud.call("bind_game", self)
+    if OS.has_feature("android") and OS.is_debug_build():
+        _report_android_briefing.call_deferred()
+
+func _report_android_briefing() -> void:
+    # Separate the real landscape briefing from the Android and Godot splash screens.
+    await RenderingServer.frame_post_draw
+    if get_match_phase() == &"ready" and hud.menu.is_visible_in_tree():
+        print("RM_ANDROID_BRIEFING_READY")
 
 func _rebuild_navigation() -> void:
     if is_instance_valid(navigation):
