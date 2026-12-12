@@ -340,12 +340,15 @@ jobs:
           cd "$runtime"
           export XDG_DATA_HOME="$runtime/user-data"
           run_standalone_probe() {
+            local script_path="$1" marker="$2"
+            shift 2
             xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' \
               python "$GITHUB_WORKSPACE/tools/check_godot_probe.py" \
               --godot "$runtime/rmuc-tactics-lab-godot-linux-x86_64" \
-              --standalone --graphical --script "res://tests/$1.gd" --expect "$2" --timeout 90
+              --standalone --graphical --script "res://tests/$script_path.gd" --expect "$marker" --timeout 90 "$@"
           }
           run_standalone_probe pitwall_qa GODOT_PITWALL_OK
+          run_standalone_probe gamepad GODOT_GAMEPAD_OK --fixed-fps 60
           run_standalone_probe training/full_driving_preview_flow FULL_DRIVING_PREVIEW_OK
           run_standalone_probe training/visual_atlas_preview_flow VISUAL_ATLAS_PREVIEW_OK
           run_standalone_probe training/score_logbook_preview_flow SCORE_LOGBOOK_PREVIEW_OK

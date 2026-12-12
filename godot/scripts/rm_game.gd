@@ -15,7 +15,7 @@ const PRACTICE_OPENING_DELAY := 4.0
 const PRACTICE_FIRE_INTERVAL := 1.4
 const PRACTICE_OPPONENT_DAMAGE := 8
 const OPPONENT_WINDUP := 0.55
-const MOVE_ACTIONS := [&"move_left", &"move_right", &"move_forward", &"move_back"]
+const GameplayKeyboard := preload("res://ui/gameplay_keyboard.gd")
 
 @onready var arena: Node3D = $Arena
 @onready var camera_rig: Node3D = $CameraRig
@@ -46,7 +46,7 @@ var _opponent_fire_at := -1.0
 var _opponent_locked_aim := Vector3.ZERO
 var _mouse_fire := false
 var _keyboard_fire := false
-var _blocked_move_actions := 0
+var _keyboard := GameplayKeyboard.new()
 var _virtual_move := Vector2.ZERO
 var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
@@ -150,14 +150,9 @@ func _input(event: InputEvent) -> void:
     # UI can consume releases, so clear held state before GUI routing.
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
         _mouse_fire = false
-    elif event is InputEventKey and not event.pressed:
-        if event.physical_keycode == KEY_SPACE:
-            _keyboard_fire = false
-        if _blocked_move_actions != 0:
-            for i in MOVE_ACTIONS.size():
-                var action: StringName = MOVE_ACTIONS[i]
-                if event.is_action_released(action) and not Input.is_action_pressed(action):
-                    _blocked_move_actions &= ~(1 << i)
+    elif event is InputEventKey and not event.pressed and event.physical_keycode == KEY_SPACE:
+        _keyboard_fire = false
+    _keyboard.observe_release(event)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -188,24 +183,11 @@ func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
         set_running(false)
 
-func _keyboard_movement() -> Vector2:
-    if _blocked_move_actions == 0:
-        return Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
-    var axes := Vector4.ZERO
-    for i in MOVE_ACTIONS.size():
-        var action: StringName = MOVE_ACTIONS[i]
-        var strength := Input.get_action_strength(action)
-        if is_zero_approx(strength):
-            _blocked_move_actions &= ~(1 << i)
-        elif (_blocked_move_actions & (1 << i)) == 0:
-            axes[i] = strength
-    return Vector2(axes.y - axes.x, axes.w - axes.z).limit_length()
-
 func _update_commands() -> void:
     if robots.size() < 2:
         return
     var red: Node = robots[0]
-    var move := _keyboard_movement()
+    var move := _keyboard.read_movement()
     if _virtual_move.length_squared() > move.length_squared():
         move = _virtual_move
     if gamepad_enabled:
@@ -291,12 +273,7 @@ func clear_gamepad_input() -> void:
 
 func _clear_commands() -> void:
     clear_gamepad_input()
-    # Keyboard actions are polled. Preserve native menu input while requiring
-    # each held direction to return to neutral before the player can drive.
-    _blocked_move_actions = 0
-    for i in MOVE_ACTIONS.size():
-        if Input.is_action_pressed(MOVE_ACTIONS[i]):
-            _blocked_move_actions |= 1 << i
+    _keyboard.block_held()
     _mouse_fire = false
     _keyboard_fire = false
     clear_virtual_input()
