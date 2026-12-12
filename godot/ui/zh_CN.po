@@ -1,0 +1,626 @@
+# Simplified Chinese interface catalogue for the native Godot training mode.
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Driving trials"
+msgstr "驾驶试炼"
+
+msgid "Back to match"
+msgstr "返回赛场"
+
+msgid "Start run"
+msgstr "开始试跑"
+
+msgid "Pause [P]"
+msgstr "暂停 [P]"
+
+msgid "Resume [P]"
+msgstr "继续 [P]"
+
+msgid "Recover +3s [R]"
+msgstr "返回检查点 +3秒 [R]"
+
+msgid "Restart [Enter]"
+msgstr "重新试跑 [Enter]"
+
+msgid "Orbit <"
+msgstr "向左旋转"
+
+msgid "Orbit >"
+msgstr "向右旋转"
+
+msgid "Zoom +"
+msgstr "拉近"
+
+msgid "Zoom -"
+msgstr "拉远"
+
+msgid "Ghost"
+msgstr "最佳影迹"
+
+msgid "Ghost (none)"
+msgstr "影迹未解锁"
+
+msgid "Hold to brake"
+msgstr "按住制动"
+
+msgid "Course"
+msgstr "赛道"
+
+msgid "Driver school"
+msgstr "驾驶训练营"
+
+msgid "Start in the arena or choose a practice course."
+msgstr "进入赛场，或先选一条赛道练习。"
+
+msgid "WASD / arrows to drive. Hold Space to brake. Right-drag to orbit; scroll to zoom."
+msgstr "WASD 或方向键驾驶，按住空格制动。按住右键拖动可转动视角，滚轮缩放。"
+
+msgid "Steer with the left pad. Hold the brake through tight turns. Use the view buttons to orbit and zoom."
+msgstr "左侧摇杆驾驶，转急弯时按住制动。用视角按钮旋转或缩放。"
+
+msgid "Show the marker of your personal best on this course."
+msgstr "显示该赛道个人最佳纪录的行驶影迹。"
+
+msgid "Finish a new personal best without penalties to unlock its ghost."
+msgstr "零罚时完成一次个人最佳成绩，即可解锁该赛道的影迹。"
+
+msgid "GATES %02d / %02d   +%.0fs"
+msgstr "检查点 %02d / %02d   罚时 %.0f秒"
+
+msgid "BEST  %s"
+msgstr "最佳  %s"
+
+msgid "SPLIT  —"
+msgstr "分段  —"
+
+msgid "SPLIT  TIED"
+msgstr "分段  持平"
+
+msgid "%.2fs ahead"
+msgstr "领先 %.2f秒"
+
+msgid "%.2fs behind"
+msgstr "落后 %.2f秒"
+
+msgid "01 / FLOW"
+msgstr "01 / 流线"
+
+msgid "02 / SWITCHBACK"
+msgstr "02 / 连续折返"
+
+msgid "03 / PRECISION"
+msgstr "03 / 精准穿行"
+
+msgid "04 / CROSSOVER"
+msgstr "04 / 交叉回环"
+
+msgid "Read the crossing. Change direction around both islands."
+msgstr "绕过两座岛台，两次穿过中央交叉区。"
+
+msgid "Find the rhythm. Brake before the turn."
+msgstr "找到节奏，在入弯前制动。"
+
+msgid "Choose clean lines through the alternating barriers."
+msgstr "预判转向，连续穿过交错的障碍。"
+
+msgid "Slow is smooth. Thread the narrow corridors."
+msgstr "放慢车速，贴着窄道的中线前进。"
+
+msgid "%s  GOLD %.1fs / SILVER %.1fs"
+msgstr "%s  金牌 %.1f秒 / 银牌 %.1f秒"
+
+msgid "READY  %d  /  follow the glowing numbered gates"
+msgstr "准备  %d  /  按顺序穿过发光的检查点"
+
+msgid "Next: gate %02d  |  obstacle contact +1s  |  recovery +3s"
+msgstr "下一个检查点 %02d  ·  碰撞罚时 1 秒  ·  返回检查点罚时 3 秒"
+
+msgid "PAUSED  /  timer and driving are frozen"
+msgstr "已暂停  /  计时和车辆均已停止"
+
+msgid "GATE %02d  /  clean line to %02d"
+msgstr "通过 %02d 号检查点，前往 %02d 号"
+
+msgid "Follow the order: gate %02d is next"
+msgstr "请按顺序通过检查点：下一站 %02d 号"
+
+msgid "%02d  NEXT"
+msgstr "%02d  下一站"
+
+msgid "RECOVERED  +3s  /  back to your last checkpoint"
+msgstr "已返回上一检查点，罚时 3 秒"
+
+msgid "OBSTACLE CONTACT  +1s  /  brake for a cleaner line"
+msgstr "碰撞障碍，罚时 1 秒。入弯前可提前制动。"
+
+msgid "GOLD"
+msgstr "金牌"
+
+msgid "SILVER"
+msgstr "银牌"
+
+msgid "COMPLETE"
+msgstr "完赛"
+
+msgid "%s  %s  |  %d contacts / %d recoveries"
+msgstr "%s  %s  ·  碰撞 %d 次 / 返回 %d 次"
+
+msgid "New best"
+msgstr "刷新个人纪录"
+
+msgid "Best time could not be saved"
+msgstr "未能保存最佳成绩"
+
+msgid "Ghost ready"
+msgstr "已解锁影迹"
+
+msgid "Ghost setting not saved"
+msgstr "未能保存影迹设置"
+
+msgid "Language was not saved on this device."
+msgstr "未能在此设备保存语言设置。"
+
+msgid "Course control"
+msgstr "赛道控制"
+
+msgid "Drive"
+msgstr "驾驶"
+
+msgid "Brake"
+msgstr "制动"
+
+msgid "View"
+msgstr "视角"
+
+
+msgid "MOVE"
+msgstr "移动"
+
+msgid "AIM + FIRE"
+msgstr "瞄准发射"
+
+msgid "Driving basics"
+msgstr "驾驶入门"
+
+msgid "Timed trials"
+msgstr "计时试炼"
+
+msgid "Lesson complete"
+msgstr "练习完成"
+
+msgid "Step %d / %d"
+msgstr "第 %d / %d 步"
+
+msgid "Start lesson"
+msgstr "开始练习"
+
+msgid "Recover [R]"
+msgstr "复位 [R]"
+
+msgid "Practice at your own pace. This lesson does not save a time."
+msgstr "按自己的节奏练习，不记录成绩。"
+
+msgid "Lesson paused. Resume to keep practicing."
+msgstr "练习已暂停，继续后可操作。"
+
+msgid "Move away from the start with the left pad."
+msgstr "拖动左侧摇杆，驶离起点。"
+
+msgid "Move away from the start with WASD or the arrow keys."
+msgstr "按 WASD 或方向键驶离起点。"
+
+msgid "Movement complete. Tap an Orbit button to turn the view."
+msgstr "移动完成。点按环绕按钮转动视角。"
+
+msgid "Movement complete. Right-drag or use Orbit to turn the view."
+msgstr "移动完成。右键拖动或用环绕按钮转动视角。"
+
+msgid "View turned. Build speed, then hold the brake with your other finger."
+msgstr "视角已转动。先加速，再用另一根手指按住制动键。"
+
+msgid "View turned. Build speed, then hold Space to slow down."
+msgstr "视角已转动。先加速，再按住空格键减速。"
+
+msgid "Brake complete. Drive through glowing gate %02d of %02d."
+msgstr "减速完成。驶过发光检查点 %02d / %02d。"
+
+msgid "Lesson complete. Try a timed trial when you are ready."
+msgstr "入门练习完成。准备好后可进入计时试炼。"
+
+msgid "Previous course"
+msgstr "上一条"
+
+msgid "Next course"
+msgstr "下一条"
+
+msgid "Run debrief"
+msgstr "赛后复盘"
+
+msgid "Review run"
+msgstr "查看复盘"
+
+msgid "Close report"
+msgstr "关闭复盘"
+
+msgid "Run again"
+msgstr "再跑一轮"
+
+msgid "Return to the course without starting another run."
+msgstr "返回赛道，不开始新一轮。"
+
+msgid "Reset the course and begin a new countdown."
+msgstr "重置赛道并开始新一轮倒计时。"
+
+msgid "%d.%03d s"
+msgstr "%d.%03d 秒"
+
+msgid "Official time"
+msgstr "最终成绩"
+
+msgid "Drive %s  +  penalties %s"
+msgstr "驾驶 %s  +  罚时 %s"
+
+msgid "No penalties."
+msgstr "本轮没有罚时。"
+
+msgid "Contacts: %d (+%s)  ·  Recoveries: %d (+%s)"
+msgstr "碰撞 %d 次 (+%s)  ·  复位 %d 次 (+%s)"
+
+msgid "Medal targets"
+msgstr "奖牌门槛"
+
+msgid "Gold ≤ %s  ·  Silver ≤ %s"
+msgstr "金牌 ≤ %s  ·  银牌 ≤ %s"
+
+msgid "Gold target met. %s under the limit."
+msgstr "达到金牌门槛，快了 %s。"
+
+msgid "Gold target matched exactly."
+msgstr "恰好达到金牌门槛。"
+
+msgid "%s over the %s target."
+msgstr "慢了 %s，未达到%s门槛。"
+
+msgid "Personal best"
+msgstr "个人纪录"
+
+msgid "Before this run: %s"
+msgstr "本轮开始前：%s"
+
+msgid "First recorded time on this course."
+msgstr "这是这条赛道的首个成绩。"
+
+msgid "%s faster than your previous best."
+msgstr "比原个人纪录快 %s。"
+
+msgid "Matched your previous best."
+msgstr "追平原个人纪录。"
+
+msgid "%s slower than your previous best."
+msgstr "比原个人纪录慢 %s。"
+
+msgid "This run did not qualify for a record."
+msgstr "本轮未计入个人纪录。"
+
+msgid "No previous best. This time could not be saved."
+msgstr "没有历史纪录，本轮成绩未能保存。"
+
+msgid "New best not saved. Your previous record is unchanged."
+msgstr "新纪录未能保存，原纪录未改动。"
+
+msgid "Checkpoint splits"
+msgstr "检查点用时"
+
+msgid "Cumulative times include penalties already incurred."
+msgstr "用时从起点累计，含抵达该点前的罚时。"
+
+msgid "No earlier checkpoint times for this course."
+msgstr "这条赛道没有可对照的历史检查点用时。"
+
+msgid "Gate"
+msgstr "点位"
+
+msgid "This run"
+msgstr "本轮"
+
+msgid "Prior best"
+msgstr "原纪录"
+
+msgid "Difference"
+msgstr "时间差"
+
+msgid "Tied"
+msgstr "持平"
+
+msgid "%s ahead"
+msgstr "快 %s"
+
+msgid "%s behind"
+msgstr "慢 %s"
+
+msgid "Arena"
+msgstr "赛场"
+
+msgid "Pitwall"
+msgstr "标准场"
+
+msgid "Pitwall Court"
+msgstr "标准赛场"
+
+msgid "Tide Lock"
+msgstr "潮汐闸"
+
+msgid "Open central lane with low side barriers."
+msgstr "中央线路开阔，两侧设低矮挡板。"
+
+msgid "Staggered floodgates. Follow the marked bypass lanes."
+msgstr "闸门交错，沿标记的旁通道绕行。"
+
+msgid "Controls & camera"
+msgstr "操作与镜头"
+
+msgid "Camera settings"
+msgstr "镜头设置"
+
+msgid "Input guide"
+msgstr "操作指南"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Apply camera changes"
+msgstr "保存并应用镜头设置"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Discard changes"
+msgstr "放弃更改"
+
+msgid "Look speed"
+msgstr "镜头转动速度"
+
+msgid "Changes look speed, not zoom."
+msgstr "只调整视角转动速度，不影响缩放。"
+
+msgid "Slower"
+msgstr "调慢"
+
+msgid "Faster"
+msgstr "调快"
+
+msgid "Camera direction"
+msgstr "镜头方向"
+
+msgid "Invert horizontal"
+msgstr "水平反转"
+
+msgid "Invert vertical"
+msgstr "垂直反转"
+
+msgid "Reduce camera easing"
+msgstr "关闭镜头缓动"
+
+msgid "Reduce easing to stop the camera from gliding after a view change."
+msgstr "镜头直接响应操作，不再缓慢过渡。"
+
+msgid "Restore camera defaults"
+msgstr "恢复默认镜头设置"
+
+msgid "Camera settings apply only in the arena and stay on this device."
+msgstr "镜头设置仅用于赛场，保存在本机。"
+
+msgid "Know your team"
+msgstr "辨认双方"
+
+msgid "RED-01 is your unit. BLUE-01 is the computer opponent."
+msgstr "你驾驶红方 01；蓝方 01 由电脑控制。"
+
+msgid "Mouse & keyboard"
+msgstr "键盘和鼠标"
+
+msgid "WASD or arrow keys"
+msgstr "WASD 或方向键"
+
+msgid "Aim / fire"
+msgstr "瞄准 / 发射"
+
+msgid "Point the mouse; left click or Space fires."
+msgstr "移动鼠标瞄准，按左键或空格键发射。"
+
+msgid "Right or middle drag; Q/E turns. Wheel zooms. Home resets."
+msgstr "按住右键或中键拖动，或按 Q/E 转动视角；滚轮缩放，Home 重置。"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Esc, P or Menu"
+msgstr "Esc、P 或菜单"
+
+msgid "Touch"
+msgstr "触屏"
+
+msgid "Move the left stick."
+msgstr "拖动左侧摇杆。"
+
+msgid "Move the right stick to aim and fire."
+msgstr "拖动右侧摇杆瞄准并发射。"
+
+msgid "Drag the open field; pinch with two fingers to zoom."
+msgstr "拖动空地转动视角，双指捏合缩放。"
+
+msgid "Tap Menu."
+msgstr "点按菜单。"
+
+msgid "Desktop controller"
+msgstr "桌面手柄"
+
+msgid "Drive / view"
+msgstr "驾驶 / 视角"
+
+msgid "Left stick drives; right stick turns the camera."
+msgstr "左摇杆驾驶，右摇杆转动视角。"
+
+msgid "Fire still uses the mouse or Space. Controller play is opt-in for this session only."
+msgstr "仍用鼠标或空格键发射。手柄需手动开启，仅本次进入赛场有效。"
+
+msgid "Menus: D-pad to move focus, A to choose, B to go back, Start to pause."
+msgstr "菜单：方向键移动焦点，A 确认，B 返回，Start 暂停。"
+
+msgid "Controller this session"
+msgstr "本次赛场启用手柄"
+
+msgid "On"
+msgstr "开启"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Camera changes are not saved yet."
+msgstr "镜头更改尚未保存。"
+
+msgid "Not saved. Current camera settings are unchanged."
+msgstr "未能保存，当前镜头设置保持不变。"
+
+msgid "Saved on this device."
+msgstr "已保存在本机。"
+
+msgid "Match result"
+msgstr "本局结果"
+
+msgid "Red wins"
+msgstr "红方获胜"
+
+msgid "Blue wins"
+msgstr "蓝方获胜"
+
+msgid "Draw"
+msgstr "平局"
+
+msgid "Elapsed time"
+msgstr "实际用时"
+
+msgid "Time expired with equal scores."
+msgstr "时间到，双方同分。"
+
+msgid "Time expired. The higher score decides the match."
+msgstr "时间到，分数较高的一方获胜。"
+
+msgid "%s was disabled. Score did not decide the result."
+msgstr "%s 已失去行动能力，不按分数判胜。"
+
+msgid "A unit was disabled. Score did not decide the result."
+msgstr "一台机器人失去行动能力，不按分数判胜。"
+
+msgid "The round ended."
+msgstr "本局已结束。"
+
+msgid "Final score"
+msgstr "最终比分"
+
+msgid "YOU  /  RED-01"
+msgstr "玩家  /  红方 01"
+
+msgid "CPU  /  BLUE-01"
+msgstr "电脑  /  蓝方 01"
+
+msgid "%d HP"
+msgstr "耐久 %d"
+
+msgid "Back to race desk"
+msgstr "返回赛场台"
+
+msgid "Set up rematch"
+msgstr "准备再赛"
+
+msgid "Return to the briefing. The next match stays stopped until you start it."
+msgstr "返回赛前简报；手动开始前不会计时。"
+
+msgid "Scoring"
+msgstr "计分中"
+
+msgid "Outside"
+msgstr "区外"
+
+msgid "Inactive"
+msgstr "已停用"
+
+msgid "Match live"
+msgstr "比赛开始"
+
+msgid "Blue winding up"
+msgstr "蓝方准备出手"
+
+msgid "%s  /  %d HP remaining"
+msgstr "%s  /  剩余耐久 %d"
+
+msgid "Controls & settings"
+msgstr "操作与设置"
+
+msgid "Match audio"
+msgstr "比赛音效"
+
+msgid "Apply match audio"
+msgstr "应用比赛音效"
+
+msgid "Sound cue volume"
+msgstr "提示音音量"
+
+msgid "Hear match start, your scoring zone and the result. On-screen cues always stay visible."
+msgstr "开赛、进出己方计分区和赛果均有提示音。屏幕提示始终可见。"
+
+msgid "Mute sound cues"
+msgstr "静音"
+
+msgid "Play sample"
+msgstr "试听"
+
+msgid "Reset audio"
+msgstr "重置音效"
+
+msgid "These audio settings stay on this device."
+msgstr "音效设置仅保存在本机。"
+
+msgid "Match audio changes are not saved yet."
+msgstr "比赛音效未保存。"
+
+msgid "Not saved. Current match audio is unchanged."
+msgstr "未保存，当前音效保持不变。"
+
+msgid "Another tab has unsaved changes."
+msgstr "其他选项卡中有未保存的更改。"
+
+msgid "Match touch layout"
+msgstr "比赛触屏布局"
+
+msgid "Left-handed"
+msgstr "左手布局"
+
+msgid "Move right · Aim + Fire left"
+msgstr "右侧移动 · 左侧瞄准发射"
+
+msgid "Move left · Aim + Fire right"
+msgstr "左侧移动 · 右侧瞄准发射"
+
+msgid "Use the movement stick."
+msgstr "使用移动摇杆。"
+
+msgid "Use the Aim + Fire stick."
+msgstr "使用瞄准发射摇杆。"
+
+msgid "Apply match touch layout"
+msgstr "应用比赛触屏布局"
+
+msgid "Touch layout changes are not saved yet."
+msgstr "触屏布局尚未保存。"
+
+msgid "Not saved. Current touch layout is unchanged."
+msgstr "保存失败。当前触屏布局未更改。"
+
+msgid "Standard"
+msgstr "标准布局"

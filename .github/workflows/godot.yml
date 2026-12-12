@@ -4,17 +4,36 @@ name: Godot desktop and Android
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths:
       - 'godot/**'
       - 'tools/package_godot_release.py'
+      - 'tools/check_godot_probe.py'
+      - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
+      - 'tools/check_android_artifact.py'
+      - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
   pull_request:
     paths:
       - 'godot/**'
       - 'tools/package_godot_release.py'
+      - 'tools/check_godot_probe.py'
+      - 'tests/test_godot_probe.py'
+      - 'tools/check_android_launcher.py'
+      - 'tests/test_android_launcher.py'
+      - 'tools/check_android_artifact.py'
+      - 'tests/test_android_artifact.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      has_project:
+        description: Whether this revision contains the Godot project.
+        value: ${{ jobs.detect.outputs.has_project }}
+      artifact_id:
+        description: Exact verified Godot package artifact from this run.
+        value: ${{ jobs.build.outputs.artifact_id }}
 
 permissions:
   contents: read
@@ -44,6 +63,8 @@ jobs:
     if: needs.detect.outputs.has_project == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    outputs:
+      artifact_id: ${{ steps.packages.outputs.artifact-id }}
 
     steps:
       - name: Check out repository
@@ -143,7 +164,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --path godot --editor --quit             --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --import-only --timeout 90
+          python -m unittest discover -s tests -p test_godot_probe.py
+          python -m unittest discover -s tests -p test_android_launcher.py
+          python -m unittest discover -s tests -p test_android_artifact.py
+          python tools/generate_match_audio.py --check
 
       - name: Run headless Godot smoke
         shell: bash
@@ -151,25 +176,70 @@ jobs:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          if [[ -f godot/scripts/smoke.gd ]]; then
-            "$GODOT_BIN" --headless --path godot --script scripts/smoke.gd \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          elif [[ -f godot/smoke.gd ]]; then
-            "$GODOT_BIN" --headless --path godot --script smoke.gd \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          else
-            "$GODOT_BIN" --headless --path godot --editor --quit \
-              --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
-          fi
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK --expect GODOT_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --scene res://scenes/main.tscn --frames 8
 
-      - name: Smoke visual showcase scene
+      - name: Verify playable controls and driving trials
         shell: bash
         env:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          timeout 20s "$GODOT_BIN" --headless --path godot --scene scenes/rmuc_visual_showcase.tscn --quit-after 1 \
-            --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/camera_gestures.gd --expect GODOT_CAMERA_GESTURES_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/touch_ui.gd --expect GODOT_TOUCH_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/touch_buttons_smoke.gd --expect DRIVING_TOUCH_BUTTONS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/keyboard_focus_smoke.gd --expect DRIVING_KEYBOARD_FOCUS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/tutorial_smoke.gd --expect DRIVING_TUTORIAL_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/crossover_smoke.gd --expect DRIVING_CROSSOVER_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/free_practice_smoke.gd --expect DRIVING_FREE_PRACTICE_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_smoke.gd --expect DRIVING_DEBRIEF_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/debrief_ui.gd --expect DRIVING_DEBRIEF_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/navigation.gd --expect GODOT_NAVIGATION_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/arena_layouts.gd --expect GODOT_ARENA_LAYOUTS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/arena_picker.gd --expect GODOT_ARENA_PICKER_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/field_guide_model.gd --expect GODOT_FIELD_GUIDE_MODEL_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/field_guide_ui.gd --expect GODOT_FIELD_GUIDE_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/touch_layout.gd --expect GODOT_TOUCH_LAYOUT_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/touch_layout_desk.gd --expect GODOT_TOUCH_LAYOUT_DESK_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/camera_preferences.gd --expect GODOT_CAMERA_PREFERENCES_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/control_desk.gd --expect GODOT_CONTROL_DESK_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/gamepad.gd --expect GODOT_GAMEPAD_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_result.gd --expect GODOT_MATCH_RESULT_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_result_ui.gd --expect GODOT_MATCH_RESULT_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_feedback.gd --expect GODOT_MATCH_FEEDBACK_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_cue_ui.gd --expect GODOT_MATCH_CUE_UI_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_audio.gd --expect GODOT_MATCH_AUDIO_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/match_audio_desk.gd --expect GODOT_MATCH_AUDIO_DESK_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK --fixed-fps 60
+
+      - name: Verify cosmetic preview, commit and live red-only binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/rm-livery-data"
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/livery_profile.gd --expect GODOT_LIVERY_PROFILE_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/livery_studio.gd --expect GODOT_LIVERY_STUDIO_OK --fixed-fps 60
+          profile_dir="$XDG_DATA_HOME/godot/app_userdata/RM Tactics Lab"
+          mkdir -p "$profile_dir"
+          printf '[livery]\nid="ivory"\n' > "$profile_dir/pitwall_livery.cfg"
+          RM_EXPECT_LIVERY=ivory python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/livery_match.gd --expect GODOT_LIVERY_MATCH_OK --fixed-fps 60
+
+      # This is a scene lifecycle check, not rendered visual acceptance.
+      - name: Instantiate visual showcase headlessly
+        shell: bash
+        env:
+          RM_HEADLESS_SMOKE: "1"
+        run: |
+          set -euo pipefail
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" \
+            --scene res://scenes/rmuc_visual_showcase.tscn --frames 2 --timeout 20
 
       - name: Run migration probes
         shell: bash
@@ -177,12 +247,11 @@ jobs:
           RM_HEADLESS_SMOKE: "1"
         run: |
           set -euo pipefail
-          common=(--headless --path godot --display-driver headless --audio-driver Dummy --rendering-method gl_compatibility)
-          "$GODOT_BIN" "${common[@]}" --script qa_smoke.gd
-          "$GODOT_BIN" "${common[@]}" --script rm_sim_bridge_probe.gd
-          "$GODOT_BIN" "${common[@]}" --script http_bridge_probe.gd
-          "$GODOT_BIN" "${common[@]}" --script tests/smoke.gd
-          "$GODOT_BIN" "${common[@]}" --script tests/qa_adapter.gd
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://qa_smoke.gd --expect GODOT_QA_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://rm_sim_bridge_probe.gd --expect RM_SIM_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://http_bridge_probe.gd --expect RM_SIM_HTTP_BRIDGE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/smoke.gd --expect GODOT_RM_SIM_SMOKE_OK
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/qa_adapter.gd --expect GODOT_ADAPTER_QA_OK
 
       - name: Export desktop and Android packages
         shell: bash
@@ -202,6 +271,15 @@ jobs:
           test -s "$export_root/rmuc-tactics-lab-godot-linux-x86_64"
           test -s "$export_root/rmuc-tactics-lab-godot-windows-x86_64.exe"
           test -s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk"
+          # apkanalyzer ships next to the sdkmanager already used by this job.
+          analyzer="$(dirname "$(command -v sdkmanager)")/apkanalyzer"
+          test -x "$analyzer"
+          "$analyzer" manifest print "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" > "$RUNNER_TEMP/rm-launcher.xml"
+          python tools/check_android_launcher.py "$RUNNER_TEMP/rm-launcher.xml"
+          signer="$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner"
+          test -x "$signer"
+          "$signer" verify --verbose "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" > "$RUNNER_TEMP/rm-signature.txt"
+          python tools/check_android_artifact.py "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" "$RUNNER_TEMP/rm-launcher.xml" "$RUNNER_TEMP/rm-signature.txt"
           unzip -tq "$export_root/rmuc-tactics-lab-godot-android-arm64.apk" >/dev/null
           test "$(stat -c %s "$export_root/rmuc-tactics-lab-godot-android-arm64.apk")" -le 104857600
           chmod +x "$export_root/rmuc-tactics-lab-godot-linux-x86_64"
@@ -217,43 +295,43 @@ jobs:
           grep -Fq "rmuc-tactics-lab-godot-windows-x86_64.zip" SHA256SUMS.txt
           grep -Fq "rmuc-tactics-lab-godot-linux-x86_64.tar.gz" SHA256SUMS.txt
           grep -Fq "rmuc-tactics-lab-godot-android-arm64.apk" SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+
+      - name: Verify the standalone Linux game with a software renderer
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          LP_NUM_THREADS: '3'
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install -y xvfb xauth libgl1-mesa-dri
+          fi
+          runtime="$RUNNER_TEMP/rm-standalone-qa"
+          mkdir -p "$runtime"
+          tar -xzf dist/godot/rmuc-tactics-lab-godot-linux-x86_64.tar.gz -C "$runtime"
+          cd "$runtime"
+          export XDG_DATA_HOME="$runtime/user-data"
+          run_standalone_probe() {
+            xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' \
+              python "$GITHUB_WORKSPACE/tools/check_godot_probe.py" \
+              --godot "$runtime/rmuc-tactics-lab-godot-linux-x86_64" \
+              --standalone --graphical --script "res://tests/$1.gd" --expect "$2" --timeout 90
+          }
+          run_standalone_probe pitwall_qa GODOT_PITWALL_OK
+          run_standalone_probe training/full_driving_preview_flow FULL_DRIVING_PREVIEW_OK
+          run_standalone_probe training/visual_atlas_preview_flow VISUAL_ATLAS_PREVIEW_OK
+          run_standalone_probe training/score_logbook_preview_flow SCORE_LOGBOOK_PREVIEW_OK
+          for phase in active paused training; do
+            RM_AUDIO_CLOSE_PHASE="$phase" run_standalone_probe match_audio_close \
+              "GODOT_MATCH_AUDIO_CLOSE_REQUESTED phase=$phase"
+          done
 
       - name: Upload Godot artifacts
+        id: packages
         uses: actions/upload-artifact@v4
         with:
-          name: rmuc-tactics-lab-godot
+          name: rmuc-tactics-lab-godot-${{ github.run_attempt }}
           path: dist/godot/*
           if-no-files-found: error
-
-
-  publish:
-    name: Publish Godot release assets
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: rmuc-tactics-lab-godot
-          path: dist/godot
-      - name: Verify release assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s dist/godot/rmuc-tactics-lab-godot-linux-x86_64.tar.gz
-          test -s dist/godot/rmuc-tactics-lab-godot-windows-x86_64.zip
-          test -s dist/godot/rmuc-tactics-lab-godot-android-arm64.apk
-          test -s dist/godot/SHA256SUMS.txt
-          (cd dist/godot && sha256sum --check SHA256SUMS.txt)
-      - name: Attach assets to GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/godot/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/godot/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "RM Tactics Lab $GITHUB_REF_NAME" --generate-notes
-          fi
