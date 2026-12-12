@@ -24,6 +24,7 @@ signal zoom_requested(step: float)
 signal movement_changed(value: Vector2)
 signal ghost_toggled(enabled: bool)
 signal tutorial_requested
+signal practice_leg_requested(leg: int)
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
@@ -58,6 +59,7 @@ var restart_button: Button
 var atlas: Atlas
 var map_button: Button
 var _touch_before_atlas := false
+var _ready_start_gate := 0
 var logbook: Logbook
 var logbook_button: Button
 var _touch_before_logbook := false
@@ -203,6 +205,7 @@ func _ready() -> void:
 	atlas = Atlas.new()
 	root.add_child(atlas)
 	atlas.dismissed.connect(_close_atlas)
+	atlas.practice_requested.connect(_practice_atlas_leg)
 	logbook = Logbook.new()
 	root.add_child(logbook)
 	logbook.dismissed.connect(_close_logbook)
@@ -313,7 +316,7 @@ func _open_atlas() -> void:
 	top_margin.hide()
 	footer.hide()
 	touch_row.hide()
-	atlas.open_sheet(courses_cache[selected])
+	atlas.open_sheet(courses_cache[selected], _ready_start_gate)
 
 func _close_atlas() -> void:
 	if not atlas_open():
@@ -324,6 +327,11 @@ func _close_atlas() -> void:
 	touch_row.visible = _touch_before_atlas
 	if map_button.is_visible_in_tree():
 		map_button.grab_focus()
+
+func _practice_atlas_leg(leg: int) -> void:
+	if atlas_open():
+		_close_atlas()
+		practice_leg_requested.emit(leg)
 
 func set_debrief(report: Dictionary, course_title: String) -> void:
 	if report.is_empty():
@@ -390,6 +398,8 @@ func refresh_lesson(state: RefCounted, step: int, message: String) -> void:
 
 func refresh(state: RefCounted, best: float, message: String) -> void:
 	map_button.visible = state.phase == State.Phase.READY
+	if map_button.visible:
+		_ready_start_gate = state.next_gate
 	recover_button.visible = not map_button.visible
 	logbook_button.visible = map_button.visible
 	restart_button.visible = not logbook_button.visible
