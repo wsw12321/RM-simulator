@@ -48,6 +48,8 @@ func _run() -> void:
 	root.add_child(menu)
 	current_scene = menu
 	await _frames()
+	_set_keys(Vector3.FORWARD)
+	_physical_key(KEY_SPACE, true)
 	await _click(menu.hud.trials)
 	await _frames(5)
 	var game: Node3D = current_scene
@@ -57,6 +59,7 @@ func _run() -> void:
 		return
 	game.records = Records.new(path)
 	game.record_file = path
+	await _exercise_held_input(game)
 	game.practice_controls.button.grab_focus()
 	await _key(KEY_ENTER)
 	_check(game.free_practice and game.state.phase == State.Phase.READY, "keyboard mode activation selects practice without auto-start")
@@ -120,6 +123,49 @@ func _run() -> void:
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.running, "practice exits to stopped match briefing")
 	_done()
+
+func _exercise_held_input(game: Node3D) -> void:
+	var hud: CanvasLayer = game.hud
+	_physical_key(KEY_UP, true)
+	await _tap(hud.start_button)
+	await _running(game)
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(game.course.spawn) < 0.1 and not game.driver.braking, "steering and brake held while leaving the match do not cross timed Start")
+	var origin: Vector3 = game.driver.position
+	_set_keys(Vector3(1, 0, -1))
+	for frame in 24: await physics_frame
+	var displacement: Vector3 = game.driver.position - origin
+	_check(displacement.x > 0.5 and absf(displacement.z) < 0.03, "a fresh sideways key works while the old direction stays held")
+	_set_keys(Vector3.ZERO)
+	for frame in 4: await physics_frame
+	_check(is_zero_approx(game.driver.movement.z), "a direction bound to both W and Up stays blocked until both keys are released")
+	_physical_key(KEY_UP, false)
+	_physical_key(KEY_SPACE, false)
+	_set_keys(Vector3.FORWARD)
+	_physical_key(KEY_SPACE, true)
+	for frame in 20: await physics_frame
+	_check(game.driver.movement.z < -0.5 and game.driver.braking, "release and fresh press re-arm steering and brake without waiting a frame")
+	game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(game.state.phase == State.Phase.PAUSED and game.driver.velocity.is_zero_approx(), "focus loss immediately pauses and stops the driver")
+	game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _key(KEY_P)
+	var paused_at: Vector3 = game.driver.position
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(paused_at) < 0.05 and not game.driver.braking, "held driving and brake remain neutral after focus return and resume")
+	await _key(KEY_P)
+	_set_keys(Vector3.LEFT)
+	await _tap(hud.pause_button)
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(paused_at) < 0.05, "a direction pressed while paused cannot move on Resume")
+	await _tap(hud.restart_button)
+	await _running(game)
+	for frame in 24: await physics_frame
+	_check(game.driver.position.distance_to(game.course.spawn) < 0.1 and not game.driver.braking, "restart keeps carried steering and brake out of the new countdown")
+	_set_keys(Vector3.ZERO)
+	_physical_key(KEY_SPACE, false)
+	await _tap(hud.course_picker.next)
+	await _tap(hud.course_picker.previous)
+	_check(game.state.phase == State.Phase.READY and game.course_index == 0, "native route picker restores the starting setup")
 
 func _practice_from_atlas(game: Node3D) -> void:
 	var hud: CanvasLayer = game.hud
@@ -224,11 +270,14 @@ func _set_keys(direction: Vector3) -> void:
 		if keys.get(keycode, false) == down:
 			continue
 		keys[keycode] = down
-		var event := InputEventKey.new()
-		event.keycode = keycode
-		event.physical_keycode = keycode
-		event.pressed = down
-		Input.parse_input_event(event)
+		_physical_key(keycode, down)
+
+func _physical_key(keycode: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = down
+	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 func _running(game: Node3D) -> void:
