@@ -1,6 +1,7 @@
 extends Node
 ## Scene-local, opt-in input for standard desktop gamepads. Raw events stay
 ## scoped to their device and to the current gameplay or menu context.
+signal availability_changed
 const STICK_AXES := [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
 const DEADZONE := 0.22
 # A tighter center latch prevents diagonal drift from resuming after a menu.
@@ -8,11 +9,13 @@ const CENTER_LATCH := 0.14
 const FIRE_PRESS := 0.55
 const FIRE_RELEASE := 0.35
 const ORBIT_MODIFIER := JOY_BUTTON_LEFT_SHOULDER
+const SHORTCUT := JOY_BUTTON_Y
+const ZOOM_STEP := 1.2
 const ACTIONS := {
 	JOY_BUTTON_A: &"ui_accept", JOY_BUTTON_B: &"cancel", JOY_BUTTON_START: &"pause",
 	JOY_BUTTON_DPAD_UP: &"ui_up", JOY_BUTTON_DPAD_DOWN: &"ui_down",
 	JOY_BUTTON_DPAD_LEFT: &"ui_left", JOY_BUTTON_DPAD_RIGHT: &"ui_right",
-	ORBIT_MODIFIER: &"orbit_modifier",
+	ORBIT_MODIFIER: &"orbit_modifier", SHORTCUT: &"reset_view",
 }
 
 class PadState:
@@ -32,10 +35,18 @@ var _epoch := 0
 var _focused := true
 var _pads: Dictionary = {}
 var _disconnected: Dictionary = {}
+var _connected: Dictionary = {}
+var _shortcut_held: Dictionary = {}
+var _shortcut_device := -1
 var _aim_direction := Vector3.ZERO
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_connection)
+	for device in Input.get_connected_joypads():
+		_on_connection(device, true)
+
+func has_controller() -> bool:
+	return not OS.has_feature("mobile") and not _connected.is_empty()
 
 func set_enabled(value: bool) -> void:
 	var effective := value and not OS.has_feature("mobile")
@@ -46,13 +57,18 @@ func set_enabled(value: bool) -> void:
 	_owner = -1
 	_pads.clear()
 	if enabled:
-		for device in Input.get_connected_joypads():
+		for device: int in _connected:
 			_register(device)
+	else:
+		for device: int in _connected:
+			_shortcut_held[device] = Input.is_joy_button_pressed(device, SHORTCUT)
+	availability_changed.emit()
 
 func clear_context() -> void:
 	# Held inputs cannot cross mode or window-focus changes. Deflected axes
 	# stay quarantined until an actual return to neutral is observed.
 	_epoch += 1
+	_shortcut_device = -1
 	yield_aim()
 	for state: PadState in _pads.values():
 		_quarantine_axes(state, 0)
@@ -108,7 +124,11 @@ func _notification(what: int) -> void:
 		_focused = true
 
 func _input(event: InputEvent) -> void:
-	if not enabled or not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+	if not enabled:
+		if event is InputEventJoypadButton and event.button_index == SHORTCUT:
+			_enable_button(event)
+		return
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
 	# With opt-in off, leave Godot's original D-pad/stick UI actions alone.
 	# Opt-in delivers its own one-shot actions, so consume raw joy events here.
@@ -125,17 +145,43 @@ func _input(event: InputEvent) -> void:
 	else:
 		_button(event, state, active_device)
 
+func _enable_button(event: InputEventJoypadButton) -> void:
+	if OS.has_feature("mobile") or not _connected.has(event.device):
+		return
+	var was_held := bool(_shortcut_held.get(event.device, false))
+	_shortcut_held[event.device] = event.pressed
+	var available: bool = _focused and is_instance_valid(game) and game.hud.controller_shortcut_available()
+	if event.pressed:
+		if available and not was_held and _shortcut_device < 0:
+			_shortcut_device = event.device
+			get_viewport().set_input_as_handled()
+	elif event.device == _shortcut_device:
+		_shortcut_device = -1
+		if available:
+			get_viewport().set_input_as_handled()
+			set_enabled(true)
+			_owner = event.device
+			game.hud.focus_match_start()
+
 func _on_connection(device: int, connected: bool) -> void:
 	if device < 0:
 		return
-	if not connected:
+	if connected:
+		_connected[device] = true
+		_shortcut_held[device] = Input.is_joy_button_pressed(device, SHORTCUT)
+		if enabled:
+			_register(device)
+	else:
+		_connected.erase(device)
+		_shortcut_held.erase(device)
+		if device == _shortcut_device:
+			_shortcut_device = -1
 		_disconnected[device] = true
 		_pads.erase(device)
 		if device == _owner:
 			clear_context()
 			_owner = -1
-	elif enabled:
-		_register(device)
+	availability_changed.emit()
 
 func _register(device: int) -> void:
 	if device < 0 or _pads.has(device):
@@ -209,8 +255,7 @@ func _button(event: InputEventJoypadButton, state: PadState, active_device: bool
 		return
 	if ((state.blocked_buttons | state.pressed_buttons) & bit) != 0:
 		return
-	var on_field := _on_field()
-	if not active_device or (action != &"pause" and on_field != (action == &"orbit_modifier")):
+	if not active_device or not _action_in_context(action):
 		state.blocked_buttons |= bit
 		return
 	_owner = event.device
@@ -221,6 +266,12 @@ func _button(event: InputEventJoypadButton, state: PadState, active_device: bool
 		var focused := get_viewport().gui_get_focus_owner()
 		state.accept_focus_id = focused.get_instance_id() if focused != null else 0
 
+func _action_in_context(action: StringName) -> bool:
+	if action in [&"pause", &"ui_up", &"ui_down"]:
+		return true
+	var field_only := action in [&"orbit_modifier", &"reset_view"]
+	return _on_field() == field_only
+
 func _dispatch(action: StringName, epoch: int, device: int, focus_id: int) -> void:
 	if not is_inside_tree() or not enabled or not _focused or epoch != _epoch or device != _owner or not is_instance_valid(game):
 		return
@@ -230,6 +281,12 @@ func _dispatch(action: StringName, epoch: int, device: int, focus_id: int) -> vo
 			game.hud.toggle_menu()
 		return
 	if _on_field():
+		match action:
+			&"ui_up": game.camera_rig.zoom_step(-ZOOM_STEP)
+			&"ui_down": game.camera_rig.zoom_step(ZOOM_STEP)
+			&"reset_view": game.camera_rig.reset_view()
+		return
+	if action == &"reset_view":
 		return
 	if action == &"cancel":
 		if game.hud.has_method("gamepad_cancel"):

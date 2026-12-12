@@ -70,6 +70,7 @@ func _ready() -> void:
     _gamepad = GamepadControls.new()
     _gamepad.name = "GamepadControls"
     _gamepad.game = self
+    _gamepad.availability_changed.connect(hud.refresh_input_guide)
     add_child(_gamepad)
     match_audio = MatchAudio.new()
     match_audio.name = "MatchAudio"
@@ -263,6 +264,9 @@ func clear_virtual_input() -> void:
 func set_gamepad_enabled(enabled: bool) -> void:
     if is_instance_valid(_gamepad):
         _gamepad.set_enabled(enabled)
+
+func has_connected_controller() -> bool:
+    return is_instance_valid(_gamepad) and _gamepad.has_controller()
 
 func controller_aim_direction() -> Vector3:
     if not gamepad_enabled or _mouse_fire or _virtual_fire:

@@ -24,6 +24,7 @@ var field_index: Label
 var arena_picker: ArenaPicker
 var control_desk: ControlDesk
 var control_desk_button: Button
+var controller_hint: Label
 var control_desk_open := false
 var result_panel: MatchResultPanel
 var review_result: Button
@@ -297,6 +298,11 @@ func _build_menu() -> void:
 	box.add_child(UI.rule(UI.STROKE))
 	heading = UI.label("", 28, UI.WHITE, true)
 	box.add_child(heading)
+	controller_hint = UI.label("", 13, UI.MINT)
+	controller_hint.name = "ControllerHint"
+	controller_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controller_hint.hide()
+	box.add_child(controller_hint)
 	meta = UI.label("", 16, UI.SOFT)
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(meta)
@@ -343,7 +349,7 @@ func _build_menu() -> void:
 	guide = UI.label("", 15, UI.SOFT)
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(guide)
-	brief_layout.bind(menu, box, heading, arena_picker, [resume, trials, control_desk_button, garage])
+	brief_layout.bind(menu, box, controller_hint, arena_picker, [resume, trials, control_desk_button, garage])
 	control_desk = ControlDesk.new()
 	center.add_child(control_desk)
 	control_desk.close_requested.connect(_close_control_desk)
@@ -511,6 +517,13 @@ func _clear_optional_controller() -> void:
 
 func gamepad_cancel() -> void:
 	toggle_menu()
+
+func controller_shortcut_available() -> bool:
+	return _ready_to_start() and not _finished() and shade.visible and not control_desk_open and not restarting
+
+func focus_match_start() -> void:
+	if controller_shortcut_available():
+		resume.grab_focus()
 
 func _result_snapshot() -> Dictionary:
 	if is_instance_valid(game) and game.has_signal("match_result_changed"):
@@ -685,12 +698,24 @@ func _update_menu() -> void:
 	control_desk_button.text = _t("Settings", "设置") if compact_launch else _t("Controls & settings", "操作与设置")
 	var display_scale := (get_viewport().get_final_transform() * root.get_global_transform_with_canvas()).get_scale().x
 	brief_layout.fit(compact_launch, menu.custom_minimum_size.x - 48.0, display_scale)
+	refresh_input_guide()
+
+func refresh_input_guide() -> void:
+	if not is_instance_valid(controller_hint):
+		return
+	var attached: bool = is_instance_valid(game) and game.has_connected_controller()
+	var using_pad: bool = attached and game.gamepad_enabled
+	controller_hint.visible = attached and controller_shortcut_available()
+	if controller_hint.visible:
+		controller_hint.text = tr("Controller ready · A selects") if using_pad else tr("Press Y / △ to enable controller")
 	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.get_environment("RM_FORCE_TOUCH") == "1":
 		var touch := game.get_node_or_null("TouchControls") as CanvasLayer if is_instance_valid(game) else null
 		if is_instance_valid(touch) and touch.is_left_handed():
 			guide.text = _t("Right pad to drive; left pad to aim and fire. Drag to orbit; pinch to zoom.", "右侧摇杆移动，左侧瞄准发射。拖动旋转视角，双指缩放。")
 		else:
 			guide.text = _t("Left pad to drive; right pad to aim and fire. Drag the field to orbit; pinch to zoom.", "左侧摇杆移动，右侧瞄准发射。拖动场地旋转视角，双指缩放。")
+	elif using_pad:
+		guide.text = tr("Left stick: drive · Right stick: aim · RT / R2: fire")
 	else:
 		guide.text = _t("WASD / arrows   Move     ·     Left click   Fire\nRight drag   Orbit     ·     Wheel   Zoom", "WASD / 方向键  移动      左键  发射\n按住右键拖动  旋转视角      滚轮  缩放")
 

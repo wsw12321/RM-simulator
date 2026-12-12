@@ -1,6 +1,7 @@
 extends SceneTree
 ## Optional controller through actual joypad events, native menu focus and CharacterBody movement.
 const Main := preload("res://scenes/main.tscn")
+const Language := preload("res://ui/interface_language.gd")
 const PRIMARY := 5
 const SECONDARY := 6
 # Godot 4.3's untouched built-in directional events target device zero.
@@ -23,6 +24,8 @@ func _run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(1440, 900)
 	root.gui_focus_changed.connect(func(_control): focus_moves += 1)
+	Language.prefs_path = "user://gamepad_qa_%d.cfg" % OS.get_process_id()
+	Language.select(true)
 	var game: Node3D = Main.instantiate()
 	root.add_child(game)
 	current_scene = game
@@ -42,10 +45,48 @@ func _run() -> void:
 	await _tap(NATIVE, JOY_BUTTON_A)
 	await _tap(NATIVE, JOY_BUTTON_START)
 	_check(game.practice_mode and not game.match_started and game.elapsed == 0.0, "opt-out does not add A or Start actions")
-	game.set_gamepad_enabled(true)
+	_check(not game.hud.controller_hint.visible, "briefing shows no controller prompt while nothing is paired")
+	await _tap(PRIMARY, JOY_BUTTON_Y)
+	_check(not game.gamepad_enabled, "an unpaired device cannot enable controller input")
 	_connection(PRIMARY, true)
 	_connection(SECONDARY, true)
-	_check(game.gamepad_enabled, "desktop explicitly opts into this scene's controls")
+	_check(game.hud.controller_hint.is_visible_in_tree() and game.hud.controller_hint.text == "Press Y / △ to enable controller", "paired controller gets an actionable shortcut in the briefing")
+	root.size = Vector2i(640, 360)
+	await _frames(4)
+	game.hud._switch_language()
+	await _frames(4)
+	var hint: Label = game.hud.controller_hint
+	var hint_center := hint.get_global_transform_with_canvas() * (hint.size * 0.5)
+	var scroll: ScrollContainer = game.hud.scroll
+	var scroll_transform := scroll.get_global_transform_with_canvas().affine_inverse()
+	_check(hint.is_visible_in_tree() and hint.text == "按 Y / △ 启用手柄"
+		and Rect2(Vector2.ZERO, scroll.size).has_point(scroll_transform * hint_center)
+		and root.get_visible_rect().has_point(hint_center), "Chinese controller shortcut is readable inside the compact briefing")
+	var hint_capture := OS.get_environment("RM_CONTROLLER_HINT_CAPTURE")
+	if not hint_capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		_check(root.get_texture().get_image().save_png(hint_capture) == OK, "native shortcut capture writes")
+	game.hud._switch_language()
+	root.size = Vector2i(1440, 900)
+	await _frames(4)
+	_button(PRIMARY, JOY_BUTTON_Y, true)
+	_check(not game.gamepad_enabled and not game.match_started, "shortcut press alone leaves the briefing stopped")
+	game.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_button(PRIMARY, JOY_BUTTON_Y, false)
+	await _frames(3)
+	_check(not game.gamepad_enabled, "shortcut held across focus does not enable input")
+	_button(PRIMARY, JOY_BUTTON_Y, true)
+	game.hud._open_control_desk()
+	_button(PRIMARY, JOY_BUTTON_Y, false)
+	await _frames(3)
+	_check(not game.gamepad_enabled, "shortcut held into settings cannot enable input")
+	game.hud._close_control_desk()
+	await _frames(3)
+	await _tap(PRIMARY, JOY_BUTTON_Y)
+	_check(game.gamepad_enabled and not game.match_started and root.gui_get_focus_owner() == game.hud.resume, "shortcut focuses explicit Start without starting the match")
+	_check(game.hud.controller_hint.text == "Controller ready · A selects", "briefing confirms controller setup")
+	game.hud.practice.grab_focus()
 	var changes := focus_moves
 	await _tap(PRIMARY, JOY_BUTTON_DPAD_RIGHT)
 	_check(root.gui_get_focus_owner() == game.hud.standard and focus_moves == changes + 1, "D-pad moves native focus exactly once")
@@ -123,6 +164,17 @@ func _run() -> void:
 	_check(game.controller_aim_direction().is_equal_approx(aim), "left shoulder release and camera orbit leave the last world aim intact")
 	_axis(PRIMARY, JOY_AXIS_RIGHT_X, 0.0)
 	_axis(PRIMARY, JOY_AXIS_RIGHT_Y, 0.0)
+	var zoom: float = game.camera_rig.distance
+	await _tap(SECONDARY, JOY_BUTTON_DPAD_UP)
+	_check(is_equal_approx(game.camera_rig.distance, zoom), "another controller cannot zoom")
+	await _tap(PRIMARY, JOY_BUTTON_DPAD_UP)
+	_check(game.camera_rig.distance < zoom, "D-pad up zooms the live camera in")
+	await _tap(PRIMARY, JOY_BUTTON_DPAD_DOWN)
+	_check(is_equal_approx(game.camera_rig.distance, zoom), "D-pad down zooms back out")
+	await _tap(PRIMARY, JOY_BUTTON_DPAD_DOWN)
+	await _tap(PRIMARY, JOY_BUTTON_Y)
+	_check(is_equal_approx(game.camera_rig.distance, zoom) and is_equal_approx(game.camera_rig.yaw, yaw) and is_equal_approx(game.camera_rig.pitch, pitch), "Y restores the canonical camera view during play")
+	_check(game.controller_aim_direction().is_equal_approx(aim), "camera reset does not change the player's world aim")
 	await _tap(PRIMARY, JOY_BUTTON_A)
 	_check(game.running and shot_directions.is_empty() and not game._keyboard_fire and not game._virtual_fire, "A has no live shooting or Start side effect")
 	_axis(SECONDARY, JOY_AXIS_TRIGGER_RIGHT, 0.95)
@@ -263,6 +315,8 @@ func _run() -> void:
 	await _frames(4)
 	_check(trial.state.phase == 0 and trial.state.elapsed == 0.0, "scene exit cannot bleed held commands into training")
 	var before_action := InputMap.action_get_events(&"move_forward").size()
+	_connection(PRIMARY, false)
+	_connection(SECONDARY, false)
 	trial.exit_to_match()
 	for i in 8:
 		await process_frame
@@ -270,6 +324,7 @@ func _run() -> void:
 	_check(InputMap.action_get_events(&"move_forward").size() == before_action and not Input.emulate_mouse_from_touch, "gamepad never changes project mappings or touch emulation")
 	current_scene.queue_free()
 	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Language.prefs_path))
 	print("GODOT_GAMEPAD_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 

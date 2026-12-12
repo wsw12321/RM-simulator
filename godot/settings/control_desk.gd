@@ -211,6 +211,7 @@ func _build_help() -> void:
 	_help(pad, "Drive", "Use the left stick to drive.")
 	_help(pad, "Aim / fire", "Aim with the right stick. Fire with RT / R2.")
 	_help(pad, "View", "Hold LB / L1 and move the right stick to turn the camera.")
+	_label(pad, "D-pad up / down to zoom. Y / △ resets the view.", 15, UI.SOFT)
 	_label(pad, "Controller play is opt-in for this session only.", 15, UI.SOFT)
 	_label(pad, "Menus: D-pad to move focus, A to choose, B to go back, Start to pause.", 15, UI.SOFT)
 	gamepad_toggle = _button(pad, "", _toggle_gamepad, "ToggleSessionController")
