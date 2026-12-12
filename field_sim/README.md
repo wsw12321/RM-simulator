@@ -148,6 +148,18 @@ CAD 地面组件沿 Y 的整体跨度约为 16,003 mm，包含可玩边线之外
 
 ## 测试
 
+在仓库根目录运行 `bash tools/check.sh`，可构建并执行原生测试、HTTP 测试和 JavaScript 事件处理回归。启用真实浏览器检查时，测试启动同一个本机服务，车辆数据写入临时目录。
+
+```sh
+qa_dir="$(mktemp -d)"
+npm install --prefix "$qa_dir" --no-save playwright@1.66.0
+"$qa_dir/node_modules/.bin/playwright" install --only-shell chromium
+NODE_PATH="$qa_dir/node_modules" RM_FIELD_BROWSER_TESTS=1 bash tools/check.sh
+```
+
+浏览器测试另需 Chromium 运行所依赖的系统库。这些工具只用于开发验收。
+[Legacy simulation checks](../.github/workflows/legacy.yml) 在每个拉取请求及主线更新中运行这组测试。
+
 - `tests/field_sim_tests.cpp`（74,800 个断言）：JSON 解析；车辆参数表的每一项范围、一致性检查、规则属性查表、参数对行为的影响；合成地形上的分层、插值与射线；
   官方场地的尺寸、高度、对称、视线、功能区与出生点；加速 / 功率 / 断电 / 超级电容；墙、台阶、坡道、低顶、
   驶下台地、飞坡；差速底盘；云台跟踪与限位；机器人互撞；官方场地上的沿墙滑行、上坡、穿隧道读卡顺序；确定性。

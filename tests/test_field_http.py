@@ -29,7 +29,13 @@ class FieldHttp(unittest.TestCase):
         status, meta = call('/api/field/meta')
         self.assertEqual(status, 200, meta)
         self.meta = meta
-        status, out = call('/api/field/reset', meta['default_session'])
+        self.reset_default()
+        # Later browser checks use this same test server and expect its
+        # initial line-up, even after the custom vehicle test.
+        self.addCleanup(self.reset_default)
+
+    def reset_default(self):
+        status, out = call('/api/field/reset', self.meta['default_session'])
         self.assertEqual(status, 200, out)
 
     def test_meta_terrain_and_pages(self):

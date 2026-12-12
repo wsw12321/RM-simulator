@@ -124,3 +124,9 @@ node tests/roster_ui_handlers.cjs "http://127.0.0.1:$PORT"
 
 python3 tests/test_sourced_profiles_http.py "$PORT"
 node tests/sourced_profiles_ui_handlers.cjs "http://127.0.0.1:$PORT"
+
+# Optional Playwright checks use this same test server and isolated garage.
+if [[ "${RM_FIELD_BROWSER_TESTS:-0}" == 1 ]]; then
+    node tests/field_browser_smoke.cjs "http://127.0.0.1:$PORT" build/field-browser.png
+    node tests/garage_browser_smoke.cjs "http://127.0.0.1:$PORT" build/garage-browser.png
+fi
