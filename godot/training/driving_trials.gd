@@ -78,6 +78,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_courses(courses)
+	hud.logbook_opening.connect(func(): records.load_records())
 	hud.local_best = func(course_id: String): return records.best(course_id)
 	practice_controls.install(hud, _toggle_free_practice)
 	hud.interface_changed.connect(_on_display_changed)
@@ -386,6 +387,7 @@ func start_run() -> void:
 	hud.clear_controls()
 	if not tutorial and not free_practice:
 		# Capture the comparison before starting; a new PB cannot replace its own baseline.
+		records.load_records()
 		_run_best_before = records.best(course.id)
 		comparison_splits = records.best_splits(course.id).duplicate()
 		ghost_track = records.best_ghost(course.id).duplicate()

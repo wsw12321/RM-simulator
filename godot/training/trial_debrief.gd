@@ -221,6 +221,9 @@ func _add_summary(to: VBoxContainer) -> void:
 			record_copy = tr("No previous best. This time could not be saved.")
 		else:
 			record_copy += "\n" + tr("New best not saved. Your previous record is unchanged.")
+	elif report.save_status == "SUPERSEDED":
+		var kept := tr("An equal or faster time was saved during this run.")
+		record_copy = kept if report.record_status == "FIRST" else record_copy + "\n" + kept
 	record_label = _label(record_copy, 16, AMBER if report.save_status == "FAILED" else (MINT if report.personal_best else MUTED))
 	record_label.name = "RecordStatus"
 	record_card.add_child(record_label)

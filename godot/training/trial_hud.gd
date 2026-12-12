@@ -25,6 +25,7 @@ signal movement_changed(value: Vector2)
 signal ghost_toggled(enabled: bool)
 signal tutorial_requested
 signal practice_leg_requested(leg: int)
+signal logbook_opening
 var timer_label: Label
 var detail_label: Label
 var best_label: Label
@@ -287,6 +288,7 @@ func _open_logbook() -> void:
 	top_margin.hide()
 	footer.hide()
 	touch_row.hide()
+	logbook_opening.emit()
 	logbook.open_sheet(courses_cache,selected,local_best)
 
 func _close_logbook() -> void:

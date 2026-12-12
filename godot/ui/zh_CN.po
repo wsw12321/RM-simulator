@@ -334,6 +334,9 @@ msgstr "没有历史纪录，本轮成绩未能保存。"
 msgid "New best not saved. Your previous record is unchanged."
 msgstr "新纪录未能保存，原纪录未改动。"
 
+msgid "An equal or faster time was saved during this run."
+msgstr "本轮期间已保存相同或更快的成绩。"
+
 msgid "Checkpoint splits"
 msgstr "检查点用时"
 

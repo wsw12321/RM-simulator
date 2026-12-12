@@ -32,8 +32,11 @@ static func build(course: Dictionary, state: State, previous: float, previous_sp
 		else:
 			status = "NOT_IMPROVED"
 	var save_status := "NONE"
+	var improved_on_start := status == "FIRST" or status == "IMPROVED"
 	if save_result.get("improved", false):
 		save_status = "SAVED" if save_result.get("saved", false) else "FAILED"
+	elif improved_on_start and save_result.get("saved", false):
+		save_status = "SUPERSEDED"
 	# A legacy PB can have a valid total without timing any gate. Keep those distinct.
 	var history := Records.validated_splits(previous_splits, state.gate_count, previous) if valid_previous else PackedFloat64Array()
 	var rows: Array[Dictionary] = []
@@ -54,7 +57,7 @@ static func build(course: Dictionary, state: State, previous: float, previous_sp
 		"recovery_penalty_ms": Score.milliseconds(State.RECOVERY_PENALTY) * state.recoveries,
 		"medal": award.medal, "gold_limit_ms": gold_limit_ms, "silver_limit_ms": silver_limit_ms,
 		"medal_target": award.target, "medal_gap_ms": award.gap_ms,
-		"previous_best_ms": previous_ms, "personal_best": status == "FIRST" or status == "IMPROVED",
+		"previous_best_ms": previous_ms, "personal_best": improved_on_start and save_status != "SUPERSEDED",
 		"record_status": status, "save_status": save_status, "ghost_ready": save_status == "SAVED" and ghost_ready,
 		"split_rows": rows,
 	}

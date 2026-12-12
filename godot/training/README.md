@@ -28,6 +28,7 @@ godot --path godot res://scenes/driving_trials.tscn
 - 成绩为驾驶用时加罚时。碰撞加 1 秒，同一持续挤压不会每帧计罚；再次碰撞有 1 秒冷却。主动复位加 3 秒，回到最近已通过检查点，尚未通过则回起点。
 - 暂停和窗口失去焦点会停止计时、清空控制输入。结束后成绩冻结。
 - 最佳成绩按带版本号的赛道 ID 存储在本机 `user://driving_trial_records.cfg`。不会上传。用临时文件再替换，保存失败会明确提示，旧记录不被较慢成绩覆盖。
+- 写入前重新读取本机文件，只更新对应赛道或影迹开关。依次写入会保留其他窗口已保存的成绩、旧版赛道和未知字段。文件无法读取或更新后会超出大小上限时保留原文件。这里没有跨进程写锁，同时替换同一个文件仍有竞争风险。
 
 ## 发车前准备
 
@@ -75,10 +76,10 @@ godot --path godot res://scenes/driving_trials.tscn
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/smoke.gd
 ```
 
-预期 `DRIVING_TRIALS_OK checks=84 courses=4 native_physics=true`。测试包括：
+预期输出 `DRIVING_TRIALS_OK`。测试包括：
 
 - 倒数、暂停、顺序和重复检查点、罚时、成绩冻结、重开；
-- 本地最佳成绩持久化、较慢成绩和非法值处理；
+- 本地最佳成绩持久化、较慢成绩和非法值处理，以及依次写入、旧版赛道保留和保存失败回退；
 - 从真实场景入口加载后，四条路线逐一用实际物理移动完整走通，检查点信号来自 Godot 原生 Area3D；
 - 实际障碍阻挡、碰撞罚时、复位、跳点拒绝、镜头相对输入、焦点丢失暂停；
 - 三个旋转角度下的 HUD 安全取景区、独立双指摇杆与刹车、离场恢复主场景缩放。
@@ -91,7 +92,7 @@ Ghost 和分段时间另有入口级回归：
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost_smoke.gd
 ```
 
-预期 `DRIVING_GHOST_OK checks=65 courses=4`，真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+预期输出 `DRIVING_GHOST_OK`。真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
 
 用图形模式运行 `res://tests/training/logbook_render.gd` 可检查中英文成绩、毫秒奖牌边界、窄屏布局、键盘焦点与触屏选赛道。测试预期输出 `DRIVING_LOGBOOK_OK`，只读取隔离的测试成绩文件。
 

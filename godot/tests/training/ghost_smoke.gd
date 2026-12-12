@@ -80,7 +80,11 @@ func _test_validation() -> void:
 	content.resize(Records.MAX_FILE_BYTES + 1)
 	too_big.store_buffer(content)
 	too_big.close()
-	check(Records.new(path).records.is_empty(), "oversized saved config rejected before parsing")
+	var too_large := Records.new(path)
+	check(too_large.records.is_empty(), "oversized saved config rejected before parsing")
+	var improvement := too_large.consider("flow-v1", 3.0)
+	check(improvement.improved and not improvement.saved and not too_large.set_ghost_enabled(true), "a profile that cannot be read is not replaced")
+	check(FileAccess.get_file_as_bytes(path) == content, "oversized source remains byte-identical after attempted writes")
 
 func _test_scene() -> void:
 	var game: Node3D = TrialScene.instantiate()

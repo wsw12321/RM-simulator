@@ -47,7 +47,6 @@ func _run() -> void:
 	fixture.set_value("crossover-v1","best_seconds",15.001)
 	_check(fixture.save(path) == OK, "test fixture file is private")
 	before = FileAccess.get_file_as_bytes(path)
-	game.records.load_records()
 	await _key(KEY_ENTER)
 	await _frames(4)
 	_check(logbook.visible and logbook.count_label.text == "3 / 4 已有记录", "focused ready activation shows exactly three validated results")
