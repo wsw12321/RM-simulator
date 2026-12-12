@@ -4,6 +4,7 @@ extends Node
 signal cue_played(kind: StringName)
 
 const Preferences := preload("res://audio/match_audio_preferences.gd")
+const Shutdown := preload("res://scripts/app_shutdown.gd")
 const CUE_NAMES := [&"start", &"zone_enter", &"zone_exit", &"result", &"preview"]
 const ZONE_SETTLE_SECONDS := 0.16
 
@@ -19,6 +20,7 @@ var current_cue: StringName:
 	get:
 		return _current_cue
 var _game: Node3D
+var _shutdown: Shutdown
 var _player: AudioStreamPlayer
 var _streams: Dictionary = {}
 var _phase: StringName = &""
@@ -33,6 +35,10 @@ var _candidate_at := 0.0
 var _baseline_at := 0.0
 
 func _ready() -> void:
+	# Custom SceneTree probes can load this script before named autoloads
+	# enter scope. Resolve the already-attached autoload through the tree.
+	_shutdown = get_tree().root.get_node("AppShutdown") as Shutdown
+	_shutdown.closing.connect(_prepare_window_close)
 	# Display-less sessions have no player-facing audio. In particular, ordinary
 	# headless smoke tests need not enqueue samples on Dummy's wall-time mixer.
 	if DisplayServer.get_name() != "headless":
@@ -166,6 +172,8 @@ func _play(kind: StringName, level: int) -> void:
 	_player.stream = _streams[kind]
 	_player.volume_db = _level_db(level)
 	_player.play()
+	if _player.has_stream_playback():
+		_shutdown.watch_audio(_player.get_stream_playback())
 	_current_cue = kind
 	cue_played.emit(kind)
 
@@ -174,6 +182,10 @@ func _stop() -> void:
 		_player.stop()
 		_player.stream = null
 	_clear_playback()
+
+func _prepare_window_close() -> void:
+	_foreground = false
+	_stop()
 
 func _clear_playback() -> void:
 	_current_cue = &""

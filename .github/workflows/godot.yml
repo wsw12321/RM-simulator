@@ -323,6 +323,10 @@ jobs:
           run_standalone_probe training/full_driving_preview_flow FULL_DRIVING_PREVIEW_OK
           run_standalone_probe training/visual_atlas_preview_flow VISUAL_ATLAS_PREVIEW_OK
           run_standalone_probe training/score_logbook_preview_flow SCORE_LOGBOOK_PREVIEW_OK
+          for phase in active paused training; do
+            RM_AUDIO_CLOSE_PHASE="$phase" run_standalone_probe match_audio_close \
+              "GODOT_MATCH_AUDIO_CLOSE_REQUESTED phase=$phase"
+          done
 
       - name: Upload Godot artifacts
         id: packages

@@ -11,6 +11,10 @@ run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.025, 0.04, 0.065, 1)
 
+[autoload]
+
+AppShutdown="*res://scripts/app_shutdown.gd"
+
 [display]
 window/size/viewport_width=1440
 window/size/viewport_height=900
