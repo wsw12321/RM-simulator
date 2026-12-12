@@ -41,6 +41,8 @@ func _run() -> void:
 	await _tap_screen(hud.logbook_button)
 	_check(logbook.is_visible_in_tree() and logbook.route_buttons.size() == 4 and logbook.count_label.text == "2 / 4 已有记录", "all four routes shown with only two valid times")
 	_check(logbook.time_labels[3].text == "00:15.001" and logbook.status_labels[3].text == "本机最佳 · 银牌" and logbook.goal_labels[3].text == "再快 0.001 秒可获金牌", "standalone logbook distinguishes a one-millisecond gold miss")
+	for codepoint in "叉档案无":
+		_check(Language.HAN.has_char(codepoint.unicode_at(0)), "bundled imported fallback includes " + codepoint)
 	_check(not hud.start_button.is_visible_in_tree(), "logbook prevents click-through to Start")
 	await _capture("score-logbook-sheet-640")
 	await _tap_screen(logbook.route_buttons[3])
