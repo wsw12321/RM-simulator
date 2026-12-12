@@ -460,14 +460,17 @@ msgstr "点按菜单。"
 msgid "Desktop controller"
 msgstr "桌面手柄"
 
-msgid "Drive / view"
-msgstr "驾驶 / 视角"
+msgid "Use the left stick to drive."
+msgstr "用左摇杆驾驶。"
 
-msgid "Left stick drives; right stick turns the camera."
-msgstr "左摇杆驾驶，右摇杆转动视角。"
+msgid "Aim with the right stick. Fire with RT / R2."
+msgstr "用右摇杆瞄准，按 RT / R2 发射。"
 
-msgid "Fire still uses the mouse or Space. Controller play is opt-in for this session only."
-msgstr "仍用鼠标或空格键发射。手柄需手动开启，仅本次进入赛场有效。"
+msgid "Hold LB / L1 and move the right stick to turn the camera."
+msgstr "按住 LB / L1，移动右摇杆转动视角。"
+
+msgid "Controller play is opt-in for this session only."
+msgstr "手柄需手动开启，仅本次进入赛场有效。"
 
 msgid "Menus: D-pad to move focus, A to choose, B to go back, Start to pause."
 msgstr "菜单：方向键移动焦点，A 确认，B 返回，Start 暂停。"

@@ -81,7 +81,9 @@ The arena opens a native result when the round ends. The result names the winner
 
 Open **Controls & settings / 操作与设置** in the briefing or paused menu. Camera settings let you adjust look speed in 25% steps, reverse either orbit direction, or reduce camera easing. Apply saves the settings locally without changing zoom controls or gameplay speed. Back or Escape discards un-applied edits and returns to the menu, not to live play. Restore camera defaults also requires Apply. The original settings remain the default, and these settings affect the arena camera, not the separate driving-trials scene.
 
-Input guide shows mouse/keyboard and touch separately. The scoreboard labels the player and computer opponent in text. On desktop, the guide also has an optional controller toggle, off by default and reset when you leave the arena scene. A standard left stick drives, right stick orbits, and D-pad/A/B navigate menus. Start pauses or resumes; it does not start a ready match by itself. Firing still uses mouse or Space. Raw joypad routing is tested in Godot; physical controller models have not been individually validated.
+Input guide shows mouse/keyboard and touch separately. The scoreboard labels the player and computer opponent in text. On desktop, the guide also has an optional controller toggle, off by default and reset when you leave the arena scene. With a standard mapped controller, use the left stick to drive and the right stick to aim. The small diamond shows the aim direction and stays pointed there after you release the stick. Use RT / R2 to fire. Hold LB / L1 while moving the right stick to orbit, and center the right stick when changing between aiming and orbiting. Use the D-pad, A and B in menus. Start pauses or resumes an existing round. For a new round, select **Start match** and press A.
+
+Pointing with the mouse or touching the aim pad takes control of aim back from the controller. A trigger held through a menu, window switch, input change or disconnect needs to be released before it can fire again. The controller probe sends raw joypad input to the game and checks a real projectile's direction. Physical controller models still need testing.
 
 ## Match audio
 
@@ -122,6 +124,7 @@ The graphical probe uses a fresh profile and shows the median of five settled fr
 python tools/check_godot_probe.py --godot godot --import-only
 python tools/check_godot_probe.py --godot godot --script res://scripts/smoke.gd --expect GODOT_GAMEPLAY_OK
 python tools/check_godot_probe.py --godot godot --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK
+python tools/check_godot_probe.py --godot godot --script res://tests/gamepad.gd --expect GODOT_GAMEPAD_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
 python tools/check_godot_probe.py --godot godot --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60

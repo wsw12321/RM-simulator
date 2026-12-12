@@ -125,6 +125,10 @@ func _spawn_robot(id: int, team: int, label: String, spawn_position: Vector3) ->
 func _physics_process(delta: float) -> void:
     if running and not match_finished:
         elapsed = minf(elapsed + delta, MATCH_DURATION)
+        if gamepad_enabled:
+            if _mouse_fire or _virtual_fire:
+                _gamepad.yield_aim()
+            _gamepad.advance_view(delta)
         _update_commands()
         _update_objectives(delta)
         if elapsed >= MATCH_DURATION:
@@ -142,9 +146,11 @@ func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         _mouse_fire = running and not match_finished
         _has_virtual_aim = false
+        _yield_gamepad_aim()
         get_viewport().set_input_as_handled()
-    elif event is InputEventMouseMotion:
+    elif event is InputEventMouseMotion and not event.relative.is_zero_approx():
         _has_virtual_aim = false
+        _yield_gamepad_aim()
     elif event is InputEventKey and event.pressed and not event.echo:
         match event.physical_keycode:
             KEY_SPACE:
@@ -177,10 +183,14 @@ func _update_commands() -> void:
         if pad_move.length_squared() > move.length_squared():
             move = pad_move
     var world_move: Vector2 = camera_rig.call("movement_to_world", move)
-    var aim := _aim_point()
     # Do not keep firing through a menu if a press began on the arena.
     var ui_hovered := get_viewport().gui_get_hovered_control() != null
-    red.call("set_command", world_move, aim, (_mouse_fire and not ui_hovered) or _keyboard_fire or _virtual_fire)
+    var mouse_firing := _mouse_fire and not ui_hovered
+    var pad_direction := controller_aim_direction()
+    var pad_aiming := not pad_direction.is_zero_approx()
+    var pad_firing := pad_aiming and _gamepad.firing()
+    red.call("set_command", world_move, Vector3.ZERO if pad_aiming else _aim_point(),
+        mouse_firing or _keyboard_fire or _virtual_fire or pad_firing, pad_direction)
     var blue: Node = robots[1]
     var red_position: Vector3 = red.get("global_position")
     var blue_position: Vector3 = blue.get("global_position")
@@ -220,6 +230,7 @@ func set_virtual_fire(fire: bool) -> void:
     _virtual_fire = fire and running and not match_finished
 
 func set_virtual_aim(screen_position: Vector2) -> void:
+    _yield_gamepad_aim()
     _virtual_aim = screen_position
     _has_virtual_aim = true
 
@@ -231,6 +242,15 @@ func clear_virtual_input() -> void:
 func set_gamepad_enabled(enabled: bool) -> void:
     if is_instance_valid(_gamepad):
         _gamepad.set_enabled(enabled)
+
+func controller_aim_direction() -> Vector3:
+    if not gamepad_enabled or _mouse_fire or _virtual_fire:
+        return Vector3.ZERO
+    return _gamepad.aim_direction()
+
+func _yield_gamepad_aim() -> void:
+    if gamepad_enabled:
+        _gamepad.yield_aim()
 
 func clear_gamepad_input() -> void:
     if is_instance_valid(_gamepad):

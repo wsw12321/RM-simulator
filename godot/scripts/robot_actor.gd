@@ -12,6 +12,7 @@ var speed := 4.2
 var acceleration := 16.0
 var move_input := Vector2.ZERO
 var aim_point := Vector3.ZERO
+var _aim_direction := Vector3.ZERO
 var fire_requested := false
 var fire_cooldown := 0.0
 var cooldown_time := 0.42
@@ -89,9 +90,10 @@ func _emissive_material(color: Color, energy: float) -> StandardMaterial3D:
     mat.roughness = 0.25
     return mat
 
-func set_command(movement: Vector2, target: Vector3, fire: bool) -> void:
+func set_command(movement: Vector2, target: Vector3, fire: bool, direction := Vector3.ZERO) -> void:
     move_input = movement.limit_length(1.0)
     aim_point = target
+    _aim_direction = direction
     fire_requested = fire
 
 func _physics_process(delta: float) -> void:
@@ -105,6 +107,8 @@ func _physics_process(delta: float) -> void:
     if desired.length_squared() > 0.02:
         var facing := Vector3(desired.x, 0.0, desired.z)
         rotation.y = lerp_angle(rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 9.0))
+    if not _aim_direction.is_zero_approx():
+        aim_point = global_position + _aim_direction * 4.0
     if turret_mesh:
         var flat_target := Vector3(aim_point.x, turret_mesh.global_position.y, aim_point.z)
         if turret_mesh.global_position.distance_squared_to(flat_target) > 0.001:

@@ -10,6 +10,7 @@ const MatchResultPanel := preload("res://results/match_result_panel.gd")
 const Feedback := preload("res://visual/match_feedback.gd")
 const LiveCue := preload("res://visual/live_match_cue.gd")
 const FieldGuide := preload("res://visual/field_guide.gd")
+const ControllerReticle := preload("res://ui/controller_reticle.gd")
 const Language := preload("res://ui/interface_language.gd")
 const GARAGE := "res://scenes/livery_garage.tscn"
 const TouchScroll := preload("res://ui/touch_scroll.gd")
@@ -32,6 +33,7 @@ var zone_labels: Array[Label] = []
 var cue_anchor: CenterContainer
 var live_cue: LiveCue
 var field_guide: FieldGuide
+var controller_reticle: ControllerReticle
 var left_slot: HBoxContainer
 var right_slot: HBoxContainer
 var score_row: HBoxContainer
@@ -88,6 +90,8 @@ func _ready() -> void:
 	var theme := Theme.new()
 	theme.default_font = Language.font()
 	root.theme = theme
+	controller_reticle = ControllerReticle.new()
+	root.add_child(controller_reticle)
 	_build_scoreboard()
 	_build_feedback()
 	score_layout.bind(frame, cue_anchor, score_card, score_row, clock_stack, left_slot, right_slot, team_columns, team_footers, team_roles, conditions, zone_labels)
@@ -102,6 +106,7 @@ func _ready() -> void:
 
 func bind_game(owner_node: Node3D) -> void:
 	game = owner_node
+	controller_reticle.game = game
 	field_guide.bind(game)
 	control_desk.bind(game)
 	if game.has_signal("match_result_changed"):
