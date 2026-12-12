@@ -16,6 +16,8 @@ on:
       - 'tools/check_android_runtime.py'
       - 'tools/run_android_emulator_probe.sh'
       - 'tests/test_android_runtime.py'
+      - 'tools/check_windows_runtime.py'
+      - 'tests/test_windows_runtime.py'
       - 'tests/test_package_godot_release.py'
       - 'tools/release/release_assets.py'
       - '.github/workflows/godot.yml'
@@ -32,6 +34,8 @@ on:
       - 'tools/check_android_runtime.py'
       - 'tools/run_android_emulator_probe.sh'
       - 'tests/test_android_runtime.py'
+      - 'tools/check_windows_runtime.py'
+      - 'tests/test_windows_runtime.py'
       - 'tests/test_package_godot_release.py'
       - 'tools/release/release_assets.py'
       - '.github/workflows/godot.yml'
@@ -39,6 +43,10 @@ on:
     inputs:
       android_emulator:
         description: Also check this run's ARM64 APK on an Android 14 emulator.
+        type: boolean
+        default: false
+      windows_headless:
+        description: Also check this run's Windows EXE headlessly on native Windows.
         type: boolean
         default: false
   workflow_call:
@@ -184,6 +192,7 @@ jobs:
           python -m unittest discover -s tests -p test_android_launcher.py
           python -m unittest discover -s tests -p test_android_artifact.py
           python -m unittest discover -s tests -p test_android_runtime.py
+          python -m unittest discover -s tests -p test_windows_runtime.py
           python -m unittest discover -s tests -p test_package_godot_release.py
           python tools/generate_match_audio.py --check
 
@@ -407,3 +416,42 @@ jobs:
           name: android-runtime-${{ github.run_attempt }}
           path: ${{ runner.temp }}/android-runtime/
           if-no-files-found: warn
+
+  windows-headless:
+    name: Windows standalone runtime (headless)
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_headless
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the diagnostic helper on Windows
+        run: python -m unittest discover -s tests -p test_windows_runtime.py
+      - name: Download this run's exact package bundle
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/windows-package
+          merge-multiple: true
+      - name: Exercise the packaged Windows EXE with clean profiles
+        shell: pwsh
+        env:
+          GODOT_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          python tools/check_windows_runtime.py --bundle "$env:RUNNER_TEMP/windows-package" --output "$env:RUNNER_TEMP/windows-runtime"
+      - name: Upload Windows runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-headless-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/windows-runtime/report.json
+            ${{ runner.temp }}/windows-runtime/*/engine.log
+            ${{ runner.temp }}/windows-runtime/*/stdout.log
+          if-no-files-found: warn
+          retention-days: 14
