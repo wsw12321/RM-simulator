@@ -3,6 +3,7 @@ extends SceneTree
 const Main := preload("res://scenes/main.tscn")
 const State := preload("res://training/trial_state.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 const Language := preload("res://ui/interface_language.gd")
 var checks := 0
 var failures := 0
@@ -10,7 +11,7 @@ var path := "user://free-practice-%d.cfg" % OS.get_process_id()
 var lang_path := "user://free-practice-language-%d.cfg" % OS.get_process_id()
 var keys: Dictionary = {}
 var capture_dir := OS.get_environment("RM_PRACTICE_CAPTURES")
-var before := PackedByteArray()
+var before: Dictionary = {}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -43,7 +44,7 @@ func _run() -> void:
 	for id in ["flow-v1", "switchback-v1", "precision-v1", "crossover-v1"]:
 		fixture.set_value(id, "best_seconds", 28.0)
 	_check(fixture.save(path) == OK, "isolated personal best fixture saved")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	var menu: Node3D = Main.instantiate()
 	root.add_child(menu)
 	current_scene = menu
@@ -111,7 +112,7 @@ func _run() -> void:
 	_check_practice_finished(game, "touch")
 	await _capture("zh-finish")
 	game._set_ghost_enabled(true)
-	_check(FileAccess.get_file_as_bytes(path) == before, "even attempted ghost setting cannot persist in practice")
+	_check(RecordFixture.snapshot(path) == before, "even attempted ghost setting cannot persist in practice")
 	for expected in ["flow-v1", "switchback-v1", "precision-v1"]:
 		await _tap(game.hud.course_picker.next)
 		_check(game.course.id == expected and game.state.phase == State.Phase.READY and game.free_practice, "native course choice keeps untimed: " + expected)
@@ -216,7 +217,7 @@ func _check_practice_finished(game: Node3D, source: String) -> void:
 	_check(game.state.elapsed == 0 and game.state.penalty == 0 and game.state.splits.is_empty(), source + " no time/penalty/splits recorded")
 	_check(game.capture.samples.is_empty() and game.ghost_track.is_empty() and not game.ghost.visible, source + " no ghost sampling/playback")
 	_check(game.finish_report.is_empty() and not game.hud.debrief_open() and not game.hud.review_button.visible, source + " no timed report or false medal")
-	_check(FileAccess.get_file_as_bytes(path) == before, source + " personal-best file stays byte-identical")
+	_check(RecordFixture.snapshot(path) == before, source + " personal-best storage stays byte-identical")
 
 func _drive_to(game: Node3D, target: Vector3, frames: int) -> void:
 	for frame in frames:
@@ -339,7 +340,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _done() -> void:
 	_set_keys(Vector3.ZERO)
-	for file in [path, lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_FREE_PRACTICE_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)

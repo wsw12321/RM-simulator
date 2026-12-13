@@ -5,6 +5,7 @@ const State := preload("res://training/trial_state.gd")
 const Courses := preload("res://training/trial_courses.gd")
 const Report := preload("res://training/trial_report.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 const Score := preload("res://training/trial_score.gd")
 var checks := 0
 var failures := 0
@@ -25,7 +26,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 800)
 	_rules()
 	await _entry_and_native_courses()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)
 	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=4" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -80,7 +81,7 @@ func _rules() -> void:
 	var reloaded := Records.new(path)
 	_check(not reloaded.consider("flow-v1", 10.9999999999).improved, "round-trip near-equal run never rewrites a best")
 	_check(reloaded.consider("flow-v1", 10.999).improved, "a real millisecond improvement remains eligible")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)
 	var overlong := Report.build(course, _run_at(Records.MAX_RECORD_SECONDS + 1.0), 0.0, PackedFloat64Array(), {}, false)
 	_check(overlong.record_status == "INVALID" and not overlong.personal_best and overlong.total_ms == 86401000, "an unrankable length can still have a debrief")
 
@@ -184,11 +185,11 @@ func _entry_and_native_courses() -> void:
 	_check(crossover.get("record_status") == "FIRST" and crossover.get("save_status") == "SAVED", "new route has independent first-record provenance")
 	_key(KEY_ESCAPE)
 	await process_frame
-	var before := FileAccess.get_file_as_bytes(path)
+	var before := RecordFixture.snapshot(path)
 	await _click(game.hud.tutorial_button)
 	_check(game.tutorial and game.finish_report.is_empty(), "entering practice dismisses old debrief")
 	await _click(game.hud.start_button)
-	_check(game.state.phase == State.Phase.RUNNING and game.finish_report.is_empty() and FileAccess.get_file_as_bytes(path) == before, "untimed lesson start cannot mutate report or record store")
+	_check(game.state.phase == State.Phase.RUNNING and game.finish_report.is_empty() and RecordFixture.snapshot(path) == before, "untimed lesson start cannot mutate report or record store")
 	game.queue_free()
 	await process_frame
 

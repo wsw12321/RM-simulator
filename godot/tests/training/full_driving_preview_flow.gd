@@ -13,7 +13,7 @@ func _run() -> void:
 	for id in ["flow-v1", "switchback-v1", "precision-v1", "crossover-v1"]:
 		seed.set_value(id, "best_seconds", 28.0)
 	_check(seed.save(path) == OK, "synthetic timed scores saved to isolated path")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	var menu: Node3D = Main.instantiate()
 	root.add_child(menu)
 	current_scene = menu
@@ -64,7 +64,7 @@ func _run() -> void:
 	await _tap_screen(hud.back)
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.running and not current_scene.match_started, "touch leave returns to stopped main")
-	_check(FileAccess.get_file_as_bytes(path) == before, "all old timed scores still match every byte after practice and an abandoned timed countdown")
+	_check(RecordFixture.snapshot(path) == before, "all timed storage matches after practice and an abandoned timed countdown")
 	_done()
 
 func _drive_physical(game: Node3D) -> void:
@@ -89,7 +89,7 @@ func _drive_physical(game: Node3D) -> void:
 func _done() -> void:
 	_set_keys(Vector3.ZERO)
 	_physical_key(KEY_SPACE, false)
-	for file in [path,lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("FULL_DRIVING_PREVIEW_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])
 	quit(0 if failures == 0 else 1)

@@ -3,6 +3,7 @@ extends SceneTree
 const Main := preload("res://scenes/main.tscn")
 const State := preload("res://training/trial_state.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 const Courses := preload("res://training/trial_courses.gd")
 const Language := preload("res://ui/interface_language.gd")
 var checks := 0
@@ -243,7 +244,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _done() -> void:
 	_set_keys(Vector3.ZERO)
-	for file in [path, lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_CROSSOVER_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)

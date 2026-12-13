@@ -4,6 +4,7 @@ const State := preload("res://training/trial_state.gd")
 const TrialScene := preload("res://scenes/driving_trials.tscn")
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var failures := 0
 var path := "user://trial-ghost-test-%d.cfg" % OS.get_process_id()
@@ -83,8 +84,10 @@ func _test_validation() -> void:
 	var too_large := Records.new(path)
 	check(too_large.records.is_empty(), "oversized saved config rejected before parsing")
 	var improvement := too_large.consider("flow-v1", 3.0)
-	check(improvement.improved and not improvement.saved and not too_large.set_ghost_enabled(true), "a profile that cannot be read is not replaced")
-	check(FileAccess.get_file_as_bytes(path) == content, "oversized source remains byte-identical after attempted writes")
+	check(improvement.improved and improvement.saved and too_large.set_ghost_enabled(false), "independent updates still work when the legacy profile cannot be read")
+	check(FileAccess.get_file_as_bytes(path) == content, "oversized source remains byte-identical")
+	var updated := Records.new(path)
+	check(updated.best("flow-v1") == 3.0 and not updated.ghost_enabled, "valid new data reloads alongside an unreadable legacy file")
 
 func _test_scene() -> void:
 	var game: Node3D = TrialScene.instantiate()
@@ -157,4 +160,4 @@ func _drive_to_finish(game: Node3D, strength: float) -> void:
 	game.test_movement = Vector3.ZERO
 
 func _remove_file() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)

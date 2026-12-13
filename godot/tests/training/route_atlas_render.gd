@@ -112,8 +112,7 @@ func _cross_ink(atlas: Control, course: Dictionary) -> Vector2:
 	return values
 
 func _done() -> void:
-	for file in [path,lang_path]:
-		if FileAccess.file_exists(file):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("ROUTE_ATLAS_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])
 	quit(0 if failures == 0 else 1)

@@ -32,7 +32,7 @@ func _run() -> void:
 	fixture.set_value("flow-v1","best_seconds",9.654)
 	fixture.set_value("crossover-v1","best_seconds",15.001)
 	_check(fixture.save(path) == OK,"isolated timed record fixture")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	game.record_file = path
 	game.records = Records.new(path)
 	var hud: CanvasLayer = game.hud
@@ -47,15 +47,14 @@ func _run() -> void:
 	await _capture("score-logbook-sheet-640")
 	await _tap_screen(logbook.route_buttons[3])
 	_check(not logbook.visible and game.course.id == "crossover-v1" and game.state.phase == State.Phase.READY and game.state.elapsed == 0, "raw native selection picks route 04 without starting")
-	_check(hud.start_button.is_visible_in_tree() and FileAccess.get_file_as_bytes(path) == before, "manual Start restored, timed contents unchanged byte for byte")
+	_check(hud.start_button.is_visible_in_tree() and RecordFixture.snapshot(path) == before, "manual Start restored, timed contents unchanged byte for byte")
 	await _tap_screen(hud.back)
 	await _frames(6)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.match_started, "native return goes back to the cold briefing")
 	_done()
 
 func _done() -> void:
-	for file in [path,lang_path]:
-		if FileAccess.file_exists(file):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("SCORE_LOGBOOK_PREVIEW_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])
 	quit(0 if failures == 0 else 1)

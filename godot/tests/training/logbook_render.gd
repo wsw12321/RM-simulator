@@ -46,7 +46,7 @@ func _run() -> void:
 	fixture.set_value("precision-v1","best_seconds","14.0")
 	fixture.set_value("crossover-v1","best_seconds",15.001)
 	_check(fixture.save(path) == OK, "test fixture file is private")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	await _key(KEY_ENTER)
 	await _frames(4)
 	_check(logbook.visible and logbook.count_label.text == "3 / 4 已有记录", "focused ready activation shows exactly three validated results")
@@ -103,12 +103,11 @@ func _run() -> void:
 	await _tap_screen(hud.back)
 	await _frames(6)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.match_started, "exit returns stopped home")
-	_check(FileAccess.get_file_as_bytes(path) == before, "viewing and picking a route never modified local records")
+	_check(RecordFixture.snapshot(path) == before, "viewing and picking a route never modified local records")
 	_done()
 
 func _done() -> void:
-	for file in [path,lang_path]:
-		if FileAccess.file_exists(file):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_LOGBOOK_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])
 	quit(0 if failures == 0 else 1)

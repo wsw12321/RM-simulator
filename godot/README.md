@@ -127,6 +127,7 @@ python tools/check_godot_probe.py --godot godot --script res://tests/desktop_inp
 python tools/check_godot_probe.py --godot godot --script res://tests/gamepad.gd --expect GODOT_GAMEPAD_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/pitwall_qa.gd --expect GODOT_PITWALL_OK
 python tools/check_godot_probe.py --godot godot --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
+python tools/check_godot_probe.py --godot godot --script res://tests/training/concurrent_records.gd --expect DRIVING_CONCURRENT_RECORDS_OK
 python tools/check_godot_probe.py --godot godot --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/camera_gestures.gd --expect GODOT_CAMERA_GESTURES_OK --fixed-fps 60
 python tools/check_godot_probe.py --godot godot --script res://tests/arena_layouts.gd --expect GODOT_ARENA_LAYOUTS_OK --fixed-fps 60

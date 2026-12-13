@@ -4,6 +4,7 @@ const Scene := preload("res://scenes/driving_trials.tscn")
 const State := preload("res://training/trial_state.gd")
 const Language := preload("res://ui/interface_language.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var failures := 0
 var path := "user://trial-review-ui-%d.cfg" % OS.get_process_id()
@@ -45,13 +46,13 @@ func _run() -> void:
 	_check(report_view.split_rows.get_child_count() == 6, "table shows one header and five real gates")
 	_check(root.gui_get_focus_owner() == report_view.close_button, "initial keyboard focus is the safe close action")
 	await _capture("first")
-	var stored := FileAccess.get_file_as_bytes(path)
+	var stored := RecordFixture.snapshot(path)
 	await _key(KEY_P)
 	await _key(KEY_R)
 	_check(game.state.phase == State.Phase.FINISHED and hud.debrief_open() and game.finish_report == first, "game shortcuts do not mutate reviewed result")
 	await _key(KEY_ESCAPE)
 	_check(is_instance_valid(game) and current_scene == game and not hud.debrief_open() and hud.review_button.visible, "Esc closes modal first, not the scene")
-	_check(game.state.phase == State.Phase.FINISHED and FileAccess.get_file_as_bytes(path) == stored, "closing is read-only")
+	_check(game.state.phase == State.Phase.FINISHED and RecordFixture.snapshot(path) == stored, "closing is read-only")
 	await _tap(hud.review_button)
 	_check(hud.debrief_open() and report_view.report == first, "raw tap reopens the same run without recomputation")
 	await _key(KEY_ENTER)
@@ -227,7 +228,7 @@ func _seconds(ms: int) -> String:
 	return "%0.3f s" % (ms / 1000.0)
 
 func _done() -> void:
-	for name in [path, lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(name))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_DEBRIEF_UI_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)

@@ -18,6 +18,7 @@ func _run() -> void:
 	var game: Node3D = current_scene
 	game.record_file = path
 	game.records = Records.new(path)
+	before = RecordFixture.snapshot(path)
 	var hud: CanvasLayer = game.hud
 	hud.touch_row.show()
 	await _frames(5)
@@ -46,6 +47,7 @@ func _run() -> void:
 	await _tap_screen(hud.back)
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn", "physical back exits practice")
+	_check(RecordFixture.snapshot(path) == before, "native practice leaves record storage untouched")
 	_done()
 
 func _screen_rect(node: Control) -> Rect2:

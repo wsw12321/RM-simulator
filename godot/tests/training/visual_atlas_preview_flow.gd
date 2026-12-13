@@ -38,7 +38,7 @@ func _run() -> void:
 	var fixture := ConfigFile.new()
 	fixture.set_value("crossover-v1","best_seconds",28.0)
 	_check(fixture.save(path) == OK, "isolated timed record fixture")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	game.record_file = path
 	game.records = Records.new(path)
 	await _tap_screen(hud.course_picker.previous)
@@ -71,12 +71,11 @@ func _run() -> void:
 	await _tap_screen(hud.back)
 	await _frames(6)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.match_started, "native return opens stopped briefing")
-	_check(FileAccess.get_file_as_bytes(path) == before, "inspection and practice preserve the timed record byte-for-byte")
+	_check(RecordFixture.snapshot(path) == before, "inspection and practice preserve timed storage byte-for-byte")
 	_done()
 
 func _done() -> void:
-	for file in [path,lang_path]:
-		if FileAccess.file_exists(file):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("VISUAL_ATLAS_PREVIEW_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL",checks,failures])
 	quit(0 if failures == 0 else 1)
