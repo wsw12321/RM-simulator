@@ -55,23 +55,30 @@ func _round(profile: String, later_course: String, later_time: float, first_time
 	]
 	var ready: bool = workers[0] > 0 and workers[1] > 0
 	if ready:
-		ready = await _wait_for_files([profile + ".later.ready", profile + ".first.ready"])
+		ready = await _wait_for_files([profile + ".later.ready", profile + ".first.ready"], workers)
 	_check(ready, "both writers reach the same save boundary")
 	if ready:
 		_check(Records.new(profile).set_ghost_enabled(true), "change the setting while both scores are staged")
 		_touch(profile + ".first.release")
-		_check(await _wait_for_files([profile + ".first.done"]), "first writer commits")
+		_check(await _wait_for_files([profile + ".first.done"], [workers[1]]), "first writer commits")
 		_touch(profile + ".later.release")
-		_check(await _wait_for_files([profile + ".later.done"]), "later writer completes")
-	for pid in workers:
-		if pid > 0 and OS.is_process_running(pid):
-			var deadline := Time.get_ticks_msec() + 2000
-			while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline:
-				await process_frame
-			if OS.is_process_running(pid):
-				OS.kill(pid)
-		if pid > 0:
-			_check(OS.get_process_exit_code(pid) == 0, "writer exits cleanly")
+		_check(await _wait_for_files([profile + ".later.done"], [workers[0]]), "later writer completes")
+	for index in workers.size():
+		var pid := workers[index]
+		if pid <= 0:
+			continue
+		var deadline := Time.get_ticks_msec() + 2000
+		while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline:
+			await process_frame
+		if OS.is_process_running(pid):
+			OS.kill(pid)
+		var exit_code := OS.get_process_exit_code(pid)
+		var writer_name := "later" if index == 0 else "first"
+		var log := FileAccess.get_file_as_string(_log_path(profile, writer_name))
+		var clean := not log.is_empty() and not log.contains("ERROR:") and not log.contains("instances leaked")
+		_check(exit_code == 0 and clean, "%s writer exit code is %d and engine log is clean: %s" % [writer_name, exit_code, clean])
+		if exit_code != 0 or not clean:
+			print(log)
 	var records := Records.new(profile)
 	_check(Score.milliseconds(records.best("flow-v1")) == Score.milliseconds(first_time), "later save keeps the first faster or tied result")
 	var winning_splits := records.best_splits("flow-v1")
@@ -111,7 +118,7 @@ func _run_writer(args: PackedStringArray) -> void:
 	quit(0)
 
 func _start_writer(profile: String, writer_name: String, course: String, seconds: float) -> int:
-	var arguments := PackedStringArray(["--headless", "--audio-driver", "Dummy"])
+	var arguments := PackedStringArray(["--headless", "--audio-driver", "Dummy", "--log-file", _log_path(profile, writer_name)])
 	if OS.has_feature("editor"):
 		arguments.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	arguments.append_array([
@@ -119,13 +126,18 @@ func _start_writer(profile: String, writer_name: String, course: String, seconds
 	])
 	return OS.create_process(OS.get_executable_path(), arguments)
 
-func _wait_for_files(paths: Array[String]) -> bool:
+func _wait_for_files(paths: Array[String], workers: Array[int]) -> bool:
 	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
-	while Time.get_ticks_msec() < deadline:
+	while true:
 		if paths.all(func(path: String) -> bool: return FileAccess.file_exists(path)):
 			return true
+		if Time.get_ticks_msec() >= deadline or workers.any(func(pid: int) -> bool: return not OS.is_process_running(pid)):
+			return paths.all(func(path: String) -> bool: return FileAccess.file_exists(path))
 		await process_frame
 	return false
+
+static func _log_path(profile: String, writer_name: String) -> String:
+	return ProjectSettings.globalize_path(profile + "." + writer_name + ".log")
 
 static func _touch(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)

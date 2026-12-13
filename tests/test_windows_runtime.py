@@ -121,6 +121,22 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(command[-2:], ["--quit-after", "120"])
             self.assertNotIn("--path", command)
 
+    @patch.object(qa.subprocess, "run")
+    def test_concurrent_record_case_requires_packaged_probe_success(self, run):
+        def fake_process(command, **_kwargs):
+            engine_log = Path(command[command.index("--log-file") + 1])
+            engine_log.write_text(BANNER + "DRIVING_CONCURRENT_RECORDS_OK checks=44 failures=0\n", encoding="utf-8")
+            return subprocess.CompletedProcess(command, returncode=0, stdout=BANNER)
+
+        run.side_effect = fake_process
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            result = qa.run_case(root / qa.EXE, root / "execution", root, "concurrent-records", 10)
+            self.assertEqual(result["status"], "passed", result["issues"])
+            command = run.call_args.args[0]
+            self.assertEqual(command[-2:], ["--script", "res://tests/training/concurrent_records.gd"])
+            self.assertNotIn("--path", command)
+
     @unittest.skipIf(os.name == "nt", "only non-Windows hosts can check the platform guard")
     def test_platform_guard_never_reports_linux_as_a_windows_pass(self):
         with tempfile.TemporaryDirectory() as temp:

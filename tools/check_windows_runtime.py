@@ -30,6 +30,7 @@ CASES = {
     "second-plain-start": ("", ""),
     "keyboard-focus": ("res://tests/training/keyboard_focus_smoke.gd", "DRIVING_KEYBOARD_FOCUS_OK"),
     "free-practice": ("res://tests/training/free_practice_smoke.gd", "DRIVING_FREE_PRACTICE_OK"),
+    "concurrent-records": ("res://tests/training/concurrent_records.gd", "DRIVING_CONCURRENT_RECORDS_OK"),
 }
 
 
