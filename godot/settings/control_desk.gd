@@ -208,8 +208,11 @@ func _build_help() -> void:
 	_label(roles, "RED-01 is your unit. BLUE-01 is the computer opponent.", 15, UI.SOFT)
 	var pad := _card(help_page, "Desktop controller")
 	gamepad_card = pad.get_parent() as PanelContainer
-	_help(pad, "Drive / view", "Left stick drives; right stick turns the camera.")
-	_label(pad, "Fire still uses the mouse or Space. Controller play is opt-in for this session only.", 15, UI.SOFT)
+	_help(pad, "Drive", "Use the left stick to drive.")
+	_help(pad, "Aim / fire", "Aim with the right stick. Fire with RT / R2.")
+	_help(pad, "View", "Hold LB / L1 and move the right stick to turn the camera.")
+	_label(pad, "D-pad up / down to zoom. Y / △ resets the view.", 15, UI.SOFT)
+	_label(pad, "Controller play is opt-in for this session only.", 15, UI.SOFT)
 	_label(pad, "Menus: D-pad to move focus, A to choose, B to go back, Start to pause.", 15, UI.SOFT)
 	gamepad_toggle = _button(pad, "", _toggle_gamepad, "ToggleSessionController")
 	gamepad_toggle.toggle_mode = true

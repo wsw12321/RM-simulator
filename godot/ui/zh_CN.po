@@ -81,12 +81,6 @@ msgstr "分段  —"
 msgid "SPLIT  TIED"
 msgstr "分段  持平"
 
-msgid "%.2fs ahead"
-msgstr "领先 %.2f秒"
-
-msgid "%.2fs behind"
-msgstr "落后 %.2f秒"
-
 msgid "01 / FLOW"
 msgstr "01 / 流线"
 
@@ -277,6 +271,33 @@ msgstr "奖牌门槛"
 msgid "Gold ≤ %s  ·  Silver ≤ %s"
 msgstr "金牌 ≤ %s  ·  银牌 ≤ %s"
 
+msgid "Gold ≤ %s"
+msgstr "金牌 ≤ %s"
+
+msgid "Silver ≤ %s"
+msgstr "银牌 ≤ %s"
+
+msgid "%s faster for Gold"
+msgstr "再快 %s可获金牌"
+
+msgid "%s faster for Silver"
+msgstr "再快 %s可获银牌"
+
+msgid "Practice from here"
+msgstr "练习此路段"
+
+msgid "Return to the course and start this section when ready."
+msgstr "返回赛道，准备好后开始练习该路段。"
+
+msgid "Start after gate %02d and drive to the finish. No times are saved."
+msgstr "从第 %02d 道门后出发，练到终点。不保存成绩。"
+
+msgid "Section complete. Retry this section or choose Timed trials."
+msgstr "本路段已完成。重练本段或切换计时试炼。"
+
+msgid "SECTION  %02d / %02d"
+msgstr "路段  %02d / %02d"
+
 msgid "Gold target met. %s under the limit."
 msgstr "达到金牌门槛，快了 %s。"
 
@@ -312,6 +333,9 @@ msgstr "没有历史纪录，本轮成绩未能保存。"
 
 msgid "New best not saved. Your previous record is unchanged."
 msgstr "新纪录未能保存，原纪录未改动。"
+
+msgid "An equal or faster time was saved during this run."
+msgstr "本轮期间已保存相同或更快的成绩。"
 
 msgid "Checkpoint splits"
 msgstr "检查点用时"
@@ -460,14 +484,29 @@ msgstr "点按菜单。"
 msgid "Desktop controller"
 msgstr "桌面手柄"
 
-msgid "Drive / view"
-msgstr "驾驶 / 视角"
+msgid "Use the left stick to drive."
+msgstr "用左摇杆驾驶。"
 
-msgid "Left stick drives; right stick turns the camera."
-msgstr "左摇杆驾驶，右摇杆转动视角。"
+msgid "Aim with the right stick. Fire with RT / R2."
+msgstr "用右摇杆瞄准，按 RT / R2 发射。"
 
-msgid "Fire still uses the mouse or Space. Controller play is opt-in for this session only."
-msgstr "仍用鼠标或空格键发射。手柄需手动开启，仅本次进入赛场有效。"
+msgid "Hold LB / L1 and move the right stick to turn the camera."
+msgstr "按住 LB / L1，移动右摇杆转动视角。"
+
+msgid "D-pad up / down to zoom. Y / △ resets the view."
+msgstr "方向键上 / 下缩放视角。Y / △ 重置视角。"
+
+msgid "Press Y / △ to enable controller"
+msgstr "按 Y / △ 启用手柄"
+
+msgid "Controller ready · A selects"
+msgstr "手柄已开启 · 按 A 确认"
+
+msgid "Left stick: drive · Right stick: aim · RT / R2: fire"
+msgstr "左摇杆驾驶 · 右摇杆瞄准 · RT / R2 发射"
+
+msgid "Controller play is opt-in for this session only."
+msgstr "手柄需手动开启，仅本次进入赛场有效。"
 
 msgid "Menus: D-pad to move focus, A to choose, B to go back, Start to pause."
 msgstr "菜单：方向键移动焦点，A 确认，B 返回，Start 暂停。"

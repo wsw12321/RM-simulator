@@ -4,7 +4,7 @@ extends RefCounted
 const Language := preload("res://ui/interface_language.gd")
 var _box: VBoxContainer
 var _menu: PanelContainer
-var _title: Label
+var _hint: Label
 var _picker: Control
 var _actions: Array[Button] = []
 var _normal_order: Array[Node] = []
@@ -13,10 +13,10 @@ var _compact := false
 var _font_theme: Theme
 var _sample_size := 0
 
-func bind(menu: PanelContainer, box: VBoxContainer, title: Label, picker: Control, actions: Array[Button]) -> void:
+func bind(menu: PanelContainer, box: VBoxContainer, hint: Label, picker: Control, actions: Array[Button]) -> void:
 	_menu = menu
 	_box = box
-	_title = title
+	_hint = hint
 	_picker = picker
 	_actions = actions
 	_normal_order = box.get_children()
@@ -42,7 +42,7 @@ func fit(compact: bool, width: float, physical_scale: float) -> void:
 			for action in _actions:
 				action.reparent(_dock, false)
 				action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_box.move_child(_dock, _title.get_index() + 1)
+			_box.move_child(_dock, _hint.get_index() + 1)
 			# Follow the launch actions with the expandable field details, not
 			# another wall of text. Ordinary scroll/Tab still reaches every item.
 			_box.move_child(_picker, _dock.get_index() + 1)

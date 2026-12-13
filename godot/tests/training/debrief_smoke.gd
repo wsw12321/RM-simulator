@@ -5,6 +5,8 @@ const State := preload("res://training/trial_state.gd")
 const Courses := preload("res://training/trial_courses.gd")
 const Report := preload("res://training/trial_report.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
+const Score := preload("res://training/trial_score.gd")
 var checks := 0
 var failures := 0
 var notifications := 0
@@ -24,7 +26,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 800)
 	_rules()
 	await _entry_and_native_courses()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)
 	print("DRIVING_DEBRIEF_%s checks=%d failures=%d courses=4" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -65,12 +67,21 @@ func _rules() -> void:
 	var at_boundary := Report.build(course, stepped, 11.0, PackedFloat64Array(), {}, false)
 	_check(at_boundary.total_ms == 11000 and at_boundary.medal == "SILVER", "repeated physics ticks do not misclassify the inclusive silver boundary")
 	_check(at_boundary.record_status == "TIED", "negligible physics drift is not an improvement or slowdown")
+	_check(Score.clock(59999) == "00:59.999" and Score.clock(60000) == "01:00.000", "ranked clock carries across the minute at its own precision")
+	_check(not Records.qualifies(0.0004), "a time that rounds to zero cannot become a record")
+	for layout in Courses.all():
+		var gold := Score.milliseconds(layout.gold)
+		var silver := Score.milliseconds(layout.silver)
+		var first_below_gold := Score.medal_result(gold + 1, gold, silver)
+		var first_below_silver := Score.medal_result(silver + 1, gold, silver)
+		_check(Score.medal_result(gold, gold, silver).medal == "GOLD" and first_below_gold == {"medal": "SILVER", "target": "GOLD", "gap_ms": 1}, layout.id + " uses its inclusive gold limit")
+		_check(Score.medal_result(silver, gold, silver).medal == "SILVER" and first_below_silver == {"medal": "COMPLETE", "target": "SILVER", "gap_ms": 1}, layout.id + " uses its inclusive silver limit")
 	var durable := Records.new(path)
 	_check(durable.consider("flow-v1", stepped.total(), stepped.splits).saved, "fixed-step best can be stored")
 	var reloaded := Records.new(path)
 	_check(not reloaded.consider("flow-v1", 10.9999999999).improved, "round-trip near-equal run never rewrites a best")
 	_check(reloaded.consider("flow-v1", 10.999).improved, "a real millisecond improvement remains eligible")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)
 	var overlong := Report.build(course, _run_at(Records.MAX_RECORD_SECONDS + 1.0), 0.0, PackedFloat64Array(), {}, false)
 	_check(overlong.record_status == "INVALID" and not overlong.personal_best and overlong.total_ms == 86401000, "an unrankable length can still have a debrief")
 
@@ -174,11 +185,11 @@ func _entry_and_native_courses() -> void:
 	_check(crossover.get("record_status") == "FIRST" and crossover.get("save_status") == "SAVED", "new route has independent first-record provenance")
 	_key(KEY_ESCAPE)
 	await process_frame
-	var before := FileAccess.get_file_as_bytes(path)
+	var before := RecordFixture.snapshot(path)
 	await _click(game.hud.tutorial_button)
 	_check(game.tutorial and game.finish_report.is_empty(), "entering practice dismisses old debrief")
 	await _click(game.hud.start_button)
-	_check(game.state.phase == State.Phase.RUNNING and game.finish_report.is_empty() and FileAccess.get_file_as_bytes(path) == before, "untimed lesson start cannot mutate report or record store")
+	_check(game.state.phase == State.Phase.RUNNING and game.finish_report.is_empty() and RecordFixture.snapshot(path) == before, "untimed lesson start cannot mutate report or record store")
 	game.queue_free()
 	await process_frame
 
@@ -188,6 +199,7 @@ func _compare_with_native(game: Node3D, report: Dictionary, description: String)
 	if not available:
 		return
 	_check(report.course_id == game.course.id and report.total_ms == roundi(game.state.total() * 1000.0), description + " matches real total and course")
+	_check(game.hud.timer_label.text == Score.clock(report.total_ms), description + " freezes the exact ranked time on the track HUD")
 	_check(report.split_rows.size() == game.state.next_gate, description + " has exactly the real gate attempts")
 	for i in range(report.split_rows.size()):
 		_check(report.split_rows[i].gate == i + 1 and report.split_rows[i].elapsed_ms == roundi(game.state.splits[i] * 1000.0), description + " uses the actual native gate timestamp")

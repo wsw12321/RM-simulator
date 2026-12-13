@@ -1,0 +1,59 @@
+name: Legacy simulation checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: C++ engine, local HTTP and Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      JOBS: '3'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the browser used by the field and garage tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$RUNNER_TEMP/rm-browser"
+          npm install --prefix "$prefix" --no-save --no-audit --no-fund playwright@1.66.0
+          "$prefix/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+          echo "NODE_PATH=$prefix/node_modules" >> "$GITHUB_ENV"
+      - name: Build and verify the legacy tools
+        shell: bash
+        env:
+          RM_FIELD_BROWSER_TESTS: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          bash tools/check.sh 2>&1 | tee build/check.log
+      - name: Save test logs and available browser captures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-check-diagnostics
+          path: |
+            build/check.log
+            build/check-server.log
+            build/field-browser.png
+            build/garage-browser.png
+          if-no-files-found: ignore

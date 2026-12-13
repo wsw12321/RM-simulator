@@ -18,7 +18,7 @@ func install(hud: CanvasLayer, action: Callable) -> void:
 	row.add_child(button)
 	row.move_child(button, hud.language_button.get_index())
 
-func present(hud: CanvasLayer, state: RefCounted, free: bool, tutorial: bool) -> void:
+func present(hud: CanvasLayer, state: RefCounted, free: bool, tutorial: bool, first_gate: int = 0) -> void:
 	button.visible = not tutorial
 	button.disabled = state.phase not in [State.Phase.READY, State.Phase.FINISHED]
 	button.text = copy("Timed trials", "计时试炼") if free else copy("Free practice", "自由练习")
@@ -31,6 +31,7 @@ func present(hud: CanvasLayer, state: RefCounted, free: bool, tutorial: bool) ->
 	hud.ghost_button.visible = not free
 	hud.title.text = copy("Free practice", "自由练习") if free else hud.tr("Driving trials")
 	if free:
-		hud.detail_label.text = copy("PRACTICE  %02d / %02d", "自由练习  %02d / %02d") % [state.next_gate, state.gate_count]
+		var caption := tr("SECTION  %02d / %02d") if first_gate > 0 else copy("PRACTICE  %02d / %02d", "自由练习  %02d / %02d")
+		hud.detail_label.text = caption % [state.next_gate - first_gate, state.gate_count - first_gate]
 		hud.start_button.text = copy("Start practice", "开始练习")
 		hud.recover_button.text = copy("Recover [R]", "复位 [R]")

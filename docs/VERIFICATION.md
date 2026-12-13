@@ -1305,3 +1305,103 @@ replacement characters (Python's pipe output there is cp1252); the tests pass.
 Not verified: a real Windows desktop (double-clicking `start.bat`, SmartScreen and
 Mark-of-the-Web prompts, Defender, the browser opening, Ctrl+C in a console window),
 Windows 10 and a Chinese-locale (cp936) system, and Windows on arm64 (not built).
+
+## Official field replica (field_sim, plan item 1) · 2026-11-11
+
+Environment: Linux x86_64, GCC 13.3, Python 3.13, Node 22; extraction with
+cadquery-ocp 8.0.1 (OpenCASCADE) and numpy 2.5.
+
+Field extraction, run once on the official `RMUC2027_V1.0.0.stp` (653,443,279 bytes,
+MD5 `3d3d6a411f44e9a4983794261b3f0bf7`, equal to the MD5 published with the download):
+
+- `extract_step.py`: 81 leaf instances, 5,591,119 triangles, two faces without a mesh
+  (dart station and resource area details); 182 s, 4.7 GB peak.
+- `build_terrain.py`: floor planes fitted with at most 0.9 mm residual, tilt 1.4997 and
+  1.4994 degrees; 4 of 1,050,000 cells without any geometry (filled with the floor
+  plane); 25,794 overhang cells kept; 4.5 s.
+- `build_field_json.py`: the manual comparison stored in
+  `field_sim/field/rmuc2027_v1/extraction_report.json` (table in `field_sim/README.md`):
+  length 28000.0, fortress centre 6570 vs 6571, trapezoid highland 199.7 vs 200,
+  central highland 10820.0 long and 8040 wide including both 150 mm edges, levels
+  200/300/350/360/400, three 200 mm steps to the high point, tunnel clearances
+  250/250/305 mm. Base and outpost axes measured 20-35 mm from the manual's figure 4-5
+  values; the manual values are used.
+
+Tests run:
+
+| Suite | Result |
+|---|---|
+| `field_sim_tests` (native) | 74,177 assertions passed |
+| `tests/test_field_bridge.py` | 9 tests passed |
+| `tests/test_field_http.py` (in `tools/check.sh`) | 4 tests passed |
+| `tests/field_browser_smoke.cjs` (Chromium via Playwright) | passed: page loads, terrain painted, a robot driven with the keyboard moves forward, the pointer probe reads 800 mm and `red_high_point` over the high point, no page errors |
+| `bash tools/check.sh` | exit 0: 44 native targets, 31 native test binaries and every earlier Python / Node suite unchanged |
+
+Not verified: other compilers and platforms for the new targets (macOS clang, MinGW);
+bit-identical results across platforms (double precision is used); the vehicle model
+against any real robot; the zone outlines against a physical field. The browser smoke
+test is not part of `tools/check.sh` because it needs Playwright.
+
+## Vehicle configuration and garage (field_sim, plan item 2) · 2026-11-11
+
+Environment as above (Linux x86_64, GCC 13.3, Python 3.13, Node 22, Chromium via Playwright).
+
+| Suite | Result |
+|---|---|
+| `field_sim_tests` (native) | 74,800 assertions passed. New: document round trip; for each of the 60 table entries the default lies in range and both bounds, wrong types and unknown choices are rejected; structure and consistency rejections; rule attributes for infantry (both chassis / launcher choices, levels 1 and 10), both sentry modes and the heavy robot with and without its 42 mm launcher equal the `growth_v1` tables; top speed, spin rate, gimbal rate, supercapacitor and power allowance change behaviour |
+| `tests/test_field_garage.py` | 8 tests passed: built-in files equal their normalised form, schema and labels match one to one, save / overwrite / delete, a saved vehicle is still there after closing and reopening the bridge and drives with its saved top speed, rejections write nothing, damaged files are listed as invalid |
+| `tests/test_field_bridge.py` | 9 tests passed |
+| `tests/test_field_http.py` | 5 tests passed, including the garage endpoints |
+| `tests/garage_browser_smoke.cjs` | passed: form generated from the schema, an out-of-range value is named and blocks saving, a power-first edit shows 60 W, save as new vehicle, vehicle offered in the line-up of `field.html`, the robot's measured top speed follows the saved 1.2 m/s, delete |
+| `tests/field_browser_smoke.cjs` | passed with the new line-up panel |
+| `bash tools/check.sh` | exit 0; the test server keeps saved vehicles in `build/check-user-data`, nothing is written to `user_data/` |
+| `python3 tools/package_release.py` (on the item 1 commit `36eab19`) | static Linux package built and smoke-tested: 8 pages, 8 native engines |
+
+Not verified: the release package of this commit on macOS and Windows (CI runs on tags);
+file-system behaviour of the garage on Windows (atomic replace of an open file);
+concurrent editing of the same vehicle from two browser tabs (last save wins).
+Launcher, armour and sensor parameters are validated and stored but not yet used by
+the engine; they take effect with plan item 3.
+
+## Field integration and source recheck · 2026-12-13
+
+The integration kept the history of the two field development commits and reran
+`bash tools/check.sh`. All native, Python and Node suites passed, including
+74,800 field assertions. Both field and garage browser smoke tests passed with
+Playwright 1.66 and Chromium 160 on Linux using a disposable garage directory.
+
+The referenced RoboMaster download was available. Its 653,443,279 bytes
+matched the MD5 published alongside the download and the SHA-256 already in
+the repository. The manual PDF hash also matched the pinned version.
+On Linux x86-64 with Python 3.12, NumPy 1.26.4 and CadQuery OCP 7.9.3.1,
+re-extraction yielded 81 leaves and 5,591,203 triangles. The terrain file
+matched the tracked binary byte for byte. The updated structure selectors
+reproduced the entire tracked field JSON byte for byte, including all seven
+structure records, 38 zone polygons and eight spawn poses. The CAD bindings
+used in the earlier test produced a slightly different triangle count.
+Four cells without geometry were filled by the existing floor-plane rule.
+
+The accompanying `extraction_report.json` records the manual's 28 m × 15 m
+playable outline separately from the CAD ground component's 28 m × 16.003 m
+extent. Figure 4-37 marks a 70 mm bump. The terrain sample measures 69 mm.
+The reference value in figure 4-35 section A is 260 mm of headroom over a
+200 mm elevated road. The sampled roofed cells in the drawn zone have a
+260 mm minimum and 305 mm median. Figures 4-35 and 4-38 show 250 mm for the
+other sampled locations, whose roofed cells have 249 mm minima and 250 mm
+medians. These are aggregate samples of approximate zones. No physical
+field geometry or whole-venue construction tolerance was verified.
+
+Browser follow-up tests switched between three vehicles while paused and
+observed no simulation ticks. They delayed an actual step request and verified
+that both reset controls waited, then checked that the displayed state and engine
+both stayed at tick zero after reset. A second client reset using the same robot
+ID on the other team. The stale browser stopped on the session mismatch,
+explicit sync loaded the new team and lineup, and window blur paused the run.
+
+The garage smoke also verifies that export creates a valid downloadable JSON,
+that importing it creates an unsaved draft, and that a delayed validation
+response cannot overwrite another selection. It covers cancelled discard and
+removal of a damaged listing. The damaged item in the browser is injected at
+the HTTP-response boundary. Python unit tests create actual malformed and
+oversized files and simulate a failed atomic replacement. At 390 px viewport
+width the two wide tables scroll inside the editor.

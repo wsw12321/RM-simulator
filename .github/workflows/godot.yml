@@ -13,6 +13,13 @@ on:
       - 'tests/test_android_launcher.py'
       - 'tools/check_android_artifact.py'
       - 'tests/test_android_artifact.py'
+      - 'tools/check_android_runtime.py'
+      - 'tools/run_android_emulator_probe.sh'
+      - 'tests/test_android_runtime.py'
+      - 'tools/check_windows_runtime.py'
+      - 'tests/test_windows_runtime.py'
+      - 'tests/test_package_godot_release.py'
+      - 'tools/release/release_assets.py'
       - '.github/workflows/godot.yml'
   pull_request:
     paths:
@@ -24,8 +31,24 @@ on:
       - 'tests/test_android_launcher.py'
       - 'tools/check_android_artifact.py'
       - 'tests/test_android_artifact.py'
+      - 'tools/check_android_runtime.py'
+      - 'tools/run_android_emulator_probe.sh'
+      - 'tests/test_android_runtime.py'
+      - 'tools/check_windows_runtime.py'
+      - 'tests/test_windows_runtime.py'
+      - 'tests/test_package_godot_release.py'
+      - 'tools/release/release_assets.py'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
+    inputs:
+      android_emulator:
+        description: Also check this run's ARM64 APK on an Android 14 emulator.
+        type: boolean
+        default: false
+      windows_headless:
+        description: Also check this run's Windows EXE headlessly on native Windows.
+        type: boolean
+        default: false
   workflow_call:
     outputs:
       has_project:
@@ -168,6 +191,9 @@ jobs:
           python -m unittest discover -s tests -p test_godot_probe.py
           python -m unittest discover -s tests -p test_android_launcher.py
           python -m unittest discover -s tests -p test_android_artifact.py
+          python -m unittest discover -s tests -p test_android_runtime.py
+          python -m unittest discover -s tests -p test_windows_runtime.py
+          python -m unittest discover -s tests -p test_package_godot_release.py
           python tools/generate_match_audio.py --check
 
       - name: Run headless Godot smoke
@@ -195,6 +221,7 @@ jobs:
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/keyboard_focus_smoke.gd --expect DRIVING_KEYBOARD_FOCUS_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/tutorial_smoke.gd --expect DRIVING_TUTORIAL_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/smoke.gd --expect DRIVING_TRIALS_OK --fixed-fps 60
+          python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/concurrent_records.gd --expect DRIVING_CONCURRENT_RECORDS_OK --timeout 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/crossover_smoke.gd --expect DRIVING_CROSSOVER_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/free_practice_smoke.gd --expect DRIVING_FREE_PRACTICE_OK --fixed-fps 60
           python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/training/ghost_smoke.gd --expect DRIVING_GHOST_OK --fixed-fps 60
@@ -313,13 +340,18 @@ jobs:
           tar -xzf dist/godot/rmuc-tactics-lab-godot-linux-x86_64.tar.gz -C "$runtime"
           cd "$runtime"
           export XDG_DATA_HOME="$runtime/user-data"
+          probe="$GITHUB_WORKSPACE/tools/check_godot_probe.py"
+          python "$probe" --godot "$runtime/rmuc-tactics-lab-godot-linux-x86_64" --standalone --script res://tests/training/concurrent_records.gd --expect DRIVING_CONCURRENT_RECORDS_OK
           run_standalone_probe() {
+            local script_path="$1" marker="$2"
+            shift 2
             xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' \
               python "$GITHUB_WORKSPACE/tools/check_godot_probe.py" \
               --godot "$runtime/rmuc-tactics-lab-godot-linux-x86_64" \
-              --standalone --graphical --script "res://tests/$1.gd" --expect "$2" --timeout 90
+              --standalone --graphical --script "res://tests/$script_path.gd" --expect "$marker" --timeout 90 "$@"
           }
           run_standalone_probe pitwall_qa GODOT_PITWALL_OK
+          run_standalone_probe gamepad GODOT_GAMEPAD_OK --fixed-fps 60
           run_standalone_probe training/full_driving_preview_flow FULL_DRIVING_PREVIEW_OK
           run_standalone_probe training/visual_atlas_preview_flow VISUAL_ATLAS_PREVIEW_OK
           run_standalone_probe training/score_logbook_preview_flow SCORE_LOGBOOK_PREVIEW_OK
@@ -335,3 +367,103 @@ jobs:
           name: rmuc-tactics-lab-godot-${{ github.run_attempt }}
           path: dist/godot/*
           if-no-files-found: error
+
+  android-runtime:
+    name: Android emulator launch and reinstall
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.android_emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download this run's exact package bundle
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/android-package
+          merge-multiple: true
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Enable hardware acceleration and install Android 14 for the emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          sdkmanager 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
+
+      - name: Validate and run the same ARM64 preview APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/android-package"
+          apk=rmuc-tactics-lab-godot-android-arm64.apk
+          digest="$(PYTHONPATH="$GITHUB_WORKSPACE/tools" python3 - "$apk" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          from release.release_assets import verify_godot_bundle
+
+          print(verify_godot_bundle(Path.cwd())[sys.argv[1]])
+          PYTHON
+          )"
+          "$GITHUB_WORKSPACE/tools/run_android_emulator_probe.sh" \
+            "$PWD/$apk" "$digest" "$RUNNER_TEMP/android-runtime"
+
+      - name: Upload emulator runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-runtime-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/android-runtime/
+          if-no-files-found: warn
+
+  windows-headless:
+    name: Windows standalone runtime (headless)
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_headless
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the diagnostic helper on Windows
+        run: python -m unittest discover -s tests -p test_windows_runtime.py
+      - name: Download this run's exact package bundle
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: ${{ runner.temp }}/windows-package
+          merge-multiple: true
+      - name: Exercise the packaged Windows EXE with clean profiles
+        shell: pwsh
+        env:
+          GODOT_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: |
+          python tools/check_windows_runtime.py --bundle "$env:RUNNER_TEMP/windows-package" --output "$env:RUNNER_TEMP/windows-runtime"
+      - name: Upload Windows runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-headless-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/windows-runtime/report.json
+            ${{ runner.temp }}/windows-runtime/*/engine.log
+            ${{ runner.temp }}/windows-runtime/*/stdout.log
+          if-no-files-found: warn
+          retention-days: 14

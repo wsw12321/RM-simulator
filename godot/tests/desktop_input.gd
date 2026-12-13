@@ -63,10 +63,15 @@ func _run() -> void:
     _key(KEY_ESCAPE, false)
     await _wait()
     _check(hud.shade.visible and not game.match_started, "Escape cannot accidentally start the match from the brief")
+    var red: CharacterBody3D = game.robots[0]
+    var briefing_origin := red.global_position
+    _key(KEY_W, true)
+    await _wait(4)
     await _click(hud.resume)
+    await _wait(8)
+    _check(red.global_position.is_equal_approx(briefing_origin), "held briefing movement cannot cross Start")
     _check(game.running and game.match_started and not hud.shade.visible and not game._mouse_fire, "explicit start enters the arena without leaking its click")
     var camera: Node3D = game.get_node("CameraRig")
-    var red: CharacterBody3D = game.robots[0]
     var free_point := Vector2(720, 450)
     _motion(free_point)
     await process_frame
@@ -76,8 +81,15 @@ func _run() -> void:
     await _wait(16)
     _key(KEY_D, false)
     await _wait(24)
-    _check(red.global_position.distance_to(start) > 0.5, "physical D event moves player through the shipped input map")
-    _check(red.velocity.length() < 0.01, "key release brakes movement")
+    _check(red.global_position.distance_to(start) > 0.5, "a fresh D event moves the player while the briefing W remains blocked")
+    _check(red.velocity.length() < 0.01, "fresh key release brakes movement while the stale key stays blocked")
+    start = red.global_position
+    _key(KEY_W, false)
+    _key(KEY_W, true)
+    await _wait(15)
+    _key(KEY_W, false)
+    await _wait(20)
+    _check(red.global_position.distance_to(start) > 0.5, "an actual release followed by a fresh W press re-arms movement")
 
     var yaw_before: float = camera.yaw
     var shot_count: int = game.projectiles.size()
@@ -108,9 +120,11 @@ func _run() -> void:
     var paused: Vector3 = red.global_position
     _key(KEY_W, true)
     await _wait(12)
-    _key(KEY_W, false)
     _check(red.global_position == paused, "movement key cannot advance a paused game")
     await _click(hud.resume)
+    await _wait(10)
+    _check(red.global_position == paused, "held movement in Pause cannot cross Resume")
+    _key(KEY_W, false)
     _check(game.running and not hud.shade.visible, "real resume click returns to play")
     _check(root.gui_get_focus_owner() == null, "resume clears button keyboard focus")
 
@@ -149,9 +163,18 @@ func _run() -> void:
     _check(not is_instance_valid(original) and not game.match_started and hud.shade.visible and game.robots.size() == 2, "confirmed restart creates exactly two fresh actors")
     _check(game._mouse_fire == false, "confirm restart does not leak its click into fire")
     await _click(hud.resume)
-    game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    _key(KEY_LEFT, true)
+    await _wait(10)
+    game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
     await _wait()
     _check(not game.running and not game._mouse_fire and not camera.dragging, "focus loss clears held actions and pauses")
+    var stopped := (game.robots[0] as CharacterBody3D).global_position
+    game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    await _click(hud.resume)
+    await _wait(13)
+    _check(game.running and (game.robots[0] as CharacterBody3D).global_position.is_equal_approx(stopped), "focus return and explicit resume still require releasing the held arrow")
+    _key(KEY_LEFT, false)
+    await _wait()
     game.free()
     await process_frame
     if failures.is_empty():

@@ -3,6 +3,7 @@ extends SceneTree
 const Main := preload("res://scenes/main.tscn")
 const State := preload("res://training/trial_state.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 const Language := preload("res://ui/interface_language.gd")
 var checks := 0
 var failures := 0
@@ -10,7 +11,7 @@ var path := "user://free-practice-%d.cfg" % OS.get_process_id()
 var lang_path := "user://free-practice-language-%d.cfg" % OS.get_process_id()
 var keys: Dictionary = {}
 var capture_dir := OS.get_environment("RM_PRACTICE_CAPTURES")
-var before := PackedByteArray()
+var before: Dictionary = {}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -32,18 +33,24 @@ func _run() -> void:
 	_check(not state.accept_gate(1), "paused practice cannot pass gates")
 	state.toggle_pause()
 	_check(state.accept_gate(1) and state.splits.is_empty(), "practice completes without timed splits")
-	state.reset(2)
+	state.reset(2, true, 1)
 	state.start()
-	_check(state.timed and state.phase == State.Phase.COUNTDOWN, "default reset remains timed countdown")
+	_check(state.timed and state.phase == State.Phase.COUNTDOWN and state.next_gate == 0, "timed countdown cannot skip to a practice checkpoint")
+	state.reset(2, false, 1)
+	_check(state.phase == State.Phase.READY and state.next_gate == 1 and state.splits.is_empty(), "a late practice start does not produce split history")
+	state.start()
+	_check(not state.accept_gate(0) and state.accept_gate(1) and state.phase == State.Phase.FINISHED, "untimed section must reach its remaining gate")
 	var fixture := ConfigFile.new()
 	for id in ["flow-v1", "switchback-v1", "precision-v1", "crossover-v1"]:
 		fixture.set_value(id, "best_seconds", 28.0)
 	_check(fixture.save(path) == OK, "isolated personal best fixture saved")
-	before = FileAccess.get_file_as_bytes(path)
+	before = RecordFixture.snapshot(path)
 	var menu: Node3D = Main.instantiate()
 	root.add_child(menu)
 	current_scene = menu
 	await _frames()
+	_set_keys(Vector3.FORWARD)
+	_physical_key(KEY_SPACE, true)
 	await _click(menu.hud.trials)
 	await _frames(5)
 	var game: Node3D = current_scene
@@ -53,6 +60,7 @@ func _run() -> void:
 		return
 	game.records = Records.new(path)
 	game.record_file = path
+	await _exercise_held_input(game)
 	game.practice_controls.button.grab_focus()
 	await _key(KEY_ENTER)
 	_check(game.free_practice and game.state.phase == State.Phase.READY, "keyboard mode activation selects practice without auto-start")
@@ -104,24 +112,112 @@ func _run() -> void:
 	_check_practice_finished(game, "touch")
 	await _capture("zh-finish")
 	game._set_ghost_enabled(true)
-	_check(FileAccess.get_file_as_bytes(path) == before, "even attempted ghost setting cannot persist in practice")
+	_check(RecordFixture.snapshot(path) == before, "even attempted ghost setting cannot persist in practice")
 	for expected in ["flow-v1", "switchback-v1", "precision-v1"]:
 		await _tap(game.hud.course_picker.next)
 		_check(game.course.id == expected and game.state.phase == State.Phase.READY and game.free_practice, "native course choice keeps untimed: " + expected)
 		await _tap(game.hud.start_button)
 		await _drive_keyboard(game)
 		_check_practice_finished(game, expected)
+	await _practice_from_atlas(game)
 	await _tap(game.hud.back)
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/main.tscn" and not current_scene.running, "practice exits to stopped match briefing")
 	_done()
+
+func _exercise_held_input(game: Node3D) -> void:
+	var hud: CanvasLayer = game.hud
+	_physical_key(KEY_UP, true)
+	await _tap(hud.start_button)
+	await _running(game)
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(game.course.spawn) < 0.1 and not game.driver.braking, "steering and brake held while leaving the match do not cross timed Start")
+	var origin: Vector3 = game.driver.position
+	_set_keys(Vector3(1, 0, -1))
+	for frame in 24: await physics_frame
+	var displacement: Vector3 = game.driver.position - origin
+	_check(displacement.x > 0.5 and absf(displacement.z) < 0.03, "a fresh sideways key works while the old direction stays held")
+	_set_keys(Vector3.ZERO)
+	for frame in 4: await physics_frame
+	_check(is_zero_approx(game.driver.movement.z), "a direction bound to both W and Up stays blocked until both keys are released")
+	_physical_key(KEY_UP, false)
+	_physical_key(KEY_SPACE, false)
+	_set_keys(Vector3.FORWARD)
+	_physical_key(KEY_SPACE, true)
+	for frame in 20: await physics_frame
+	_check(game.driver.movement.z < -0.5 and game.driver.braking, "release and fresh press re-arm steering and brake without waiting a frame")
+	game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(game.state.phase == State.Phase.PAUSED and game.driver.velocity.is_zero_approx(), "focus loss immediately pauses and stops the driver")
+	game.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _key(KEY_P)
+	var paused_at: Vector3 = game.driver.position
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(paused_at) < 0.05 and not game.driver.braking, "held driving and brake remain neutral after focus return and resume")
+	await _key(KEY_P)
+	_set_keys(Vector3.LEFT)
+	await _tap(hud.pause_button)
+	for frame in 24: await physics_frame
+	_check(game.state.phase == State.Phase.RUNNING and game.driver.position.distance_to(paused_at) < 0.05, "a direction pressed while paused cannot move on Resume")
+	await _tap(hud.restart_button)
+	await _running(game)
+	for frame in 24: await physics_frame
+	_check(game.driver.position.distance_to(game.course.spawn) < 0.1 and not game.driver.braking, "restart keeps carried steering and brake out of the new countdown")
+	_set_keys(Vector3.ZERO)
+	_physical_key(KEY_SPACE, false)
+	await _tap(hud.course_picker.next)
+	await _tap(hud.course_picker.previous)
+	_check(game.state.phase == State.Phase.READY and game.course_index == 0, "native route picker restores the starting setup")
+
+func _practice_from_atlas(game: Node3D) -> void:
+	var hud: CanvasLayer = game.hud
+	var atlas: Control = hud.atlas
+	await _tap(hud.course_picker.next)
+	await _tap(game.practice_controls.button)
+	_check(game.course.id == "crossover-v1" and not game.free_practice and game.state.phase == State.Phase.READY, "section practice is reachable from the timed route map")
+	await _click(hud.map_button)
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	_check(atlas.visible and atlas.leg == 8 and atlas.practice_button.text == "练习此路段", "raw keyboard pages to the Chinese second crossing")
+	await _key(KEY_TAB)
+	_check(atlas.practice_button.has_focus(), "section action lives in the Atlas keyboard focus loop")
+	await _key(KEY_ENTER)
+	var origin: Vector3 = game.course.gates[7]
+	_check(not atlas.visible and game.free_practice and game.state.phase == State.Phase.READY and game.state.next_gate == 8 and hud.start_button.has_focus(), "Enter stages the section and requires a separate Start")
+	_check(game.driver.position.distance_to(origin) < 0.1 and hud.detail_label.text == "路段  00 / 02" and hud.status_label.text.contains("第 08 道门"), "ready UI and position identify the section with no false gate credit")
+
+	await _tap(hud.map_button)
+	_check(atlas.leg == 8, "reopening the Atlas points to the staged section")
+	await _key(KEY_ESCAPE)
+	_check(game.free_practice and game.state.phase == State.Phase.READY and game.state.next_gate == 8, "inspect and close leaves the staged section unchanged")
+	await _tap(hud.start_button)
+	_check(game.state.phase == State.Phase.RUNNING and game.gates[7].overlaps_body(game.driver) and game.state.next_gate == 8, "initial native overlap does not award the previous gate")
+	_set_keys(Vector3.RIGHT)
+	for frame in 12: await physics_frame
+	_set_keys(Vector3.ZERO)
+	_check(game.driver.position.distance_to(origin) > 0.1, "section starts normal native driving")
+	await _key(KEY_R)
+	_check(game.state.recoveries == 1 and game.state.penalty == 0 and game.driver.position.distance_to(origin) < 0.1 and game.state.next_gate == 8, "recovery before the next gate uses the section's starting checkpoint")
+	await _tap(hud.restart_button)
+	_check(game.state.phase == State.Phase.RUNNING and game.state.recoveries == 0 and game.state.next_gate == 8 and game.driver.position.distance_to(origin) < 0.1, "retry returns to the same section and clears its attempt")
+	await _drive_keyboard(game)
+	_check_practice_finished(game, "section practice")
+	_check(hud.detail_label.text == "路段  02 / 02" and hud.status_label.text.begins_with("本路段已完成"), "completion reports only the two practiced gates")
+	await _tap(game.practice_controls.button)
+	_check(not game.free_practice and game.state.phase == State.Phase.READY and game.state.next_gate == 0 and game.driver.position.distance_to(game.course.spawn) < 0.1, "returning to timed restages the full route at spawn")
+	await _tap(hud.map_button)
+	_check(atlas.leg == 0, "timed route map returns to its first leg")
+	await _key(KEY_LEFT)
+	await _tap(atlas.practice_button)
+	_check(game.free_practice and game.state.next_gate == 9, "raw touch stages the last leg")
+	await _tap(hud.course_picker.next)
+	_check(game.free_practice and game.course.id == "flow-v1" and game.state.next_gate == 0 and game.driver.position.distance_to(game.course.spawn) < 0.1, "changing course preserves untimed mode and clears the old anchor")
 
 func _check_practice_finished(game: Node3D, source: String) -> void:
 	_check(game.state.phase == State.Phase.FINISHED and game.state.next_gate == game.course.gates.size(), source + " drove all selected course checkpoint Areas")
 	_check(game.state.elapsed == 0 and game.state.penalty == 0 and game.state.splits.is_empty(), source + " no time/penalty/splits recorded")
 	_check(game.capture.samples.is_empty() and game.ghost_track.is_empty() and not game.ghost.visible, source + " no ghost sampling/playback")
 	_check(game.finish_report.is_empty() and not game.hud.debrief_open() and not game.hud.review_button.visible, source + " no timed report or false medal")
-	_check(FileAccess.get_file_as_bytes(path) == before, source + " personal-best file stays byte-identical")
+	_check(RecordFixture.snapshot(path) == before, source + " personal-best storage stays byte-identical")
 
 func _drive_to(game: Node3D, target: Vector3, frames: int) -> void:
 	for frame in frames:
@@ -175,11 +271,14 @@ func _set_keys(direction: Vector3) -> void:
 		if keys.get(keycode, false) == down:
 			continue
 		keys[keycode] = down
-		var event := InputEventKey.new()
-		event.keycode = keycode
-		event.physical_keycode = keycode
-		event.pressed = down
-		Input.parse_input_event(event)
+		_physical_key(keycode, down)
+
+func _physical_key(keycode: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = down
+	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
 func _running(game: Node3D) -> void:
@@ -241,7 +340,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _done() -> void:
 	_set_keys(Vector3.ZERO)
-	for file in [path, lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_FREE_PRACTICE_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)

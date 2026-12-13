@@ -4,6 +4,7 @@ const State := preload("res://training/trial_state.gd")
 const TrialScene := preload("res://scenes/driving_trials.tscn")
 const GhostPath := preload("res://training/trial_ghost_path.gd")
 const Records := preload("res://training/trial_records.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var failures := 0
 var path := "user://trial-ghost-test-%d.cfg" % OS.get_process_id()
@@ -80,7 +81,13 @@ func _test_validation() -> void:
 	content.resize(Records.MAX_FILE_BYTES + 1)
 	too_big.store_buffer(content)
 	too_big.close()
-	check(Records.new(path).records.is_empty(), "oversized saved config rejected before parsing")
+	var too_large := Records.new(path)
+	check(too_large.records.is_empty(), "oversized saved config rejected before parsing")
+	var improvement := too_large.consider("flow-v1", 3.0)
+	check(improvement.improved and improvement.saved and too_large.set_ghost_enabled(false), "independent updates still work when the legacy profile cannot be read")
+	check(FileAccess.get_file_as_bytes(path) == content, "oversized source remains byte-identical")
+	var updated := Records.new(path)
+	check(updated.best("flow-v1") == 3.0 and not updated.ghost_enabled, "valid new data reloads alongside an unreadable legacy file")
 
 func _test_scene() -> void:
 	var game: Node3D = TrialScene.instantiate()
@@ -122,7 +129,7 @@ func _test_scene() -> void:
 		game.hud.ghost_button.button_pressed = false
 		check(not game.ghost.visible, "toggle instantly hides ghost")
 		await _drive_to_finish(game, 1.0)
-		check(game.has_split and game.last_split_delta < 0.0, "course %s compares against pre-run best and marks ahead" % id)
+		check(game.has_split and game.last_split_delta_ms < 0, "course %s compares against pre-run best and marks ahead" % id)
 		check(game.records.best(id) < elapsed, "faster run replaces stored best")
 		print("GHOST_COURSE id=%s measured=%.2fs previous=%.2fs samples=%d" % [id, game.records.best(id), elapsed, samples.size() / 4])
 	game.select_course(0)
@@ -131,7 +138,7 @@ func _test_scene() -> void:
 	game.recover_driver()
 	await _drive_to_finish(game, 1.0)
 	check(game.state.phase == State.Phase.FINISHED and game.capture.samples.is_empty(), "penalized/recovered run does not store moving ghost")
-	check(game.has_split and game.last_split_delta > 0.0, "penalty is included in behind split")
+	check(game.has_split and game.last_split_delta_ms > 0, "penalty is included in behind split")
 	game.queue_free()
 	await process_frame
 
@@ -153,4 +160,4 @@ func _drive_to_finish(game: Node3D, strength: float) -> void:
 	game.test_movement = Vector3.ZERO
 
 func _remove_file() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)

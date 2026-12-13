@@ -2,6 +2,7 @@ extends SceneTree
 ## Godot GUI uses Enter release to activate a focused CheckButton.
 const Scene := preload("res://scenes/driving_trials.tscn")
 const State := preload("res://training/trial_state.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var failures := 0
 var toggles := 0
@@ -52,7 +53,7 @@ func _run() -> void:
 		focused.release_focus()
 	await _enter()
 	check(game.state.phase == State.Phase.COUNTDOWN, "unfocused Enter still starts trial")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	RecordFixture.remove(path)
 	print("DRIVING_KEYBOARD_FOCUS_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 

@@ -20,10 +20,10 @@ var contacts := 0
 var recoveries := 0
 var splits: Array[float] = []
 
-func reset(count: int, is_timed: bool = true) -> void:
+func reset(count: int, is_timed: bool = true, first_gate: int = 0) -> void:
 	timed = is_timed
 	gate_count = maxi(count, 1)
-	next_gate = 0
+	next_gate = 0 if timed else clampi(first_gate, 0, gate_count - 1)
 	elapsed = 0.0
 	penalty = 0.0
 	countdown = COUNTDOWN_SECONDS

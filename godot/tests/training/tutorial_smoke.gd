@@ -4,6 +4,7 @@ const Scene := preload("res://scenes/driving_trials.tscn")
 const State := preload("res://training/trial_state.gd")
 const Lesson := preload("res://training/trial_lesson.gd")
 const Language := preload("res://ui/interface_language.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var debrief_notifications := 0
 var failures := 0
@@ -29,7 +30,7 @@ func _run() -> void:
 	cfg.set_value("precision-v1", "best_seconds", 16.75)
 	cfg.set_value("settings", "ghost_enabled", true)
 	check(cfg.save(path) == OK, "ordinary trial record fixture saved")
-	var before := FileAccess.get_file_as_bytes(path)
+	var before := RecordFixture.snapshot(path)
 	var game: Node3D = Scene.instantiate()
 	game.record_file = path
 	root.add_child(game)
@@ -110,15 +111,15 @@ func _run() -> void:
 	check(game.lesson.step == Lesson.Step.DONE and game.state.phase == State.Phase.FINISHED, "lesson reaches a cooperative completion state")
 	check(game.state.total() == 0.0 and game.capture.samples.is_empty(), "lesson never runs timer or ghost capture")
 	check(game.finish_report.is_empty() and debrief_notifications == 0, "lesson completion never creates or publishes a debrief")
-	check(FileAccess.get_file_as_bytes(path) == before, "completing lesson leaves personal scores and settings byte-identical")
+	check(RecordFixture.snapshot(path) == before, "completing lesson leaves personal scores and settings byte-identical")
 	await _capture("tutorial-cn-complete")
 	await _tap_native(game.hud.tutorial_button)
 	check(not game.tutorial and game.course.id == "precision-v1" and game.state.phase == State.Phase.READY, "return restores selected timed trial, ready but not started")
 	check(game.hud.timer_label.visible and game.hud.ghost_button.visible and game.records.best("precision-v1") == 16.75, "real trial stats and toggle restored")
 	game.queue_free()
 	await process_frame
-	for test_file in [path, settings]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(settings)
 	print("DRIVING_TUTORIAL_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 

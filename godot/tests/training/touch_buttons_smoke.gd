@@ -3,6 +3,7 @@ extends SceneTree
 const Scene := preload("res://scenes/driving_trials.tscn")
 const State := preload("res://training/trial_state.gd")
 const Language := preload("res://ui/interface_language.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 var checks := 0
 var failures := 0
 var starts := 0
@@ -132,8 +133,8 @@ func _run() -> void:
 	check(not current_scene.match_started and not current_scene.running and current_scene.hud.shade.visible, "trial return must stop on the briefing")
 	await _tap(current_scene.hud.resume)
 	check(current_scene.match_started and current_scene.running and not current_scene._mouse_fire, "first raw touch after a complete trial round trip starts without leaked mouse fire")
-	for test_file in [path, locale_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(locale_path)
 	print("DRIVING_TOUCH_BUTTONS_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 

@@ -27,13 +27,16 @@ godot --path godot res://scenes/driving_trials.tscn
 - 点击 Start，三秒倒数后按编号依次通过发光检查点。不可跳点或重复刷点。
 - 成绩为驾驶用时加罚时。碰撞加 1 秒，同一持续挤压不会每帧计罚；再次碰撞有 1 秒冷却。主动复位加 3 秒，回到最近已通过检查点，尚未通过则回起点。
 - 暂停和窗口失去焦点会停止计时、清空控制输入。结束后成绩冻结。
-- 最佳成绩按带版本号的赛道 ID 存储在本机 `user://driving_trial_records.cfg`。不会上传。用临时文件再替换，保存失败会明确提示，旧记录不被较慢成绩覆盖。
+- 开始、重开或继续时，已按住的方向键和空格需要松开再按。未按住的方向键可立即使用，触屏仍可独立操作。
+- 成绩和影迹开关都保存在本机。新版读取旧存档 `user://driving_trial_records.cfg`，并将新数据存到同级的 `driving_trial_records.cfg.d/`，保留旧文件原样。备份时请保留两者。较早的游戏版本只能读到旧文件中的成绩。
+- 同时运行多个游戏窗口时，各赛道独立保存。读取时选择毫秒成绩最好的完整记录，并使用该次成绩的分段与影迹。精确到毫秒的并列保留先保存的记录。影迹开关独立保存，成绩写入不会覆盖它。尚未写完的暂存记录不会载入。
 
 ## 发车前准备
 
 - **路线图册 / Route atlas**：逐门查看当前赛道的方向和地形。关闭图册后仍在待发车状态。
 - **自由练习 / Free practice**：在四条赛道上无计时练车，保留检查点顺序，不写入成绩或影迹。可以回到同一条赛道的计时模式。
-- **成绩簿 / Logbook**：并排显示四条赛道现有的本机计时纪录。可从这里选赛道，选中后仍需手动发车。
+- **分段练习 / Practice from here**：在路线图册选定路段，点击 **练习此路段**，再手动开始。车辆从该段起点出发，需要按顺序开到终点。通过下一道门前复位会回到该段起点，此后回到最后通过的门。重开保留所选路段。切换赛道或回到计时试炼后，从整条赛道的起点发车。
+- **成绩簿 / Logbook**：显示四条赛道的本机最佳用时、完赛评级和下一档奖牌所需的进步。没有成绩时显示银牌门槛。正式成绩、奖牌门槛与分段对比按毫秒显示，计时中的跑表按百分之一秒刷新。可从成绩簿选赛道，选中后仍需手动发车。
 
 ## 赛后复盘
 
@@ -74,15 +77,17 @@ godot --path godot res://scenes/driving_trials.tscn
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/smoke.gd
 ```
 
-预期 `DRIVING_TRIALS_OK checks=84 courses=4 native_physics=true`。测试包括：
+预期输出 `DRIVING_TRIALS_OK`。测试包括：
 
 - 倒数、暂停、顺序和重复检查点、罚时、成绩冻结、重开；
-- 本地最佳成绩持久化、较慢成绩和非法值处理；
+- 本地最佳成绩持久化、较慢成绩和非法值处理，以及旧版赛道保留、保存失败和暂存残留回退；
 - 从真实场景入口加载后，四条路线逐一用实际物理移动完整走通，检查点信号来自 Godot 原生 Area3D；
 - 实际障碍阻挡、碰撞罚时、复位、跳点拒绝、镜头相对输入、焦点丢失暂停；
 - 三个旋转角度下的 HUD 安全取景区、独立双指摇杆与刹车、离场恢复主场景缩放。
 
 无头模式仅不创建装饰网格，物理体、Area3D、HUD 和玩法逻辑相同，以避开 Godot 4.3 dummy renderer 在释放 PrimitiveMesh 时的可复现的空网格日志。另在 4.3 OpenGL Compatibility + llvmpipe 下实际渲染，检查桌面和较小横屏触控布局。
+
+`res://tests/training/concurrent_records.gd` 启动两个实际 Godot 进程，让它们基于同一份旧存档开始写入。覆盖同赛道快慢成绩、同分、不同赛道，以及写入途中修改影迹开关。成功标记为 `DRIVING_CONCURRENT_RECORDS_OK`。
 
 Ghost 和分段时间另有入口级回归：
 
@@ -90,7 +95,11 @@ Ghost 和分段时间另有入口级回归：
 godot --headless --path godot --fixed-fps 60 --script res://tests/training/ghost_smoke.gd
 ```
 
-预期 `DRIVING_GHOST_OK checks=65 courses=4`，真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+预期输出 `DRIVING_GHOST_OK`。真实走完四条赛道，验证干净最佳成绩的存取、分段领先/落后、独立无碰撞回放、默认关闭、设置保存、暂停和无效数据回退。
+
+用图形模式运行 `res://tests/training/logbook_render.gd` 可检查中英文成绩、毫秒奖牌边界、窄屏布局、键盘焦点与触屏选赛道。测试预期输出 `DRIVING_LOGBOOK_OK`，只读取隔离的测试成绩文件。
+
+自由练习探针 `res://tests/training/free_practice_smoke.gd` 验证分段练习的选段、发车、复位、重开和回到完整计时模式。图形探针 `res://tests/training/visual_atlas_preview_flow.gd` 从实际赛场入口通过触屏开始分段练习并完成最后一门，也校验成绩文件保持原样。
 
 驾驶入门入口级回归：
 

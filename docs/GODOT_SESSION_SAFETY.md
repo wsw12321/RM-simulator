@@ -10,6 +10,11 @@ Finished rounds cannot resume. Restart removes old actors and projectiles,
 clears held commands and scores, and restores ready. Switching back from driving
 trials creates the same safe entry state.
 
+Each keyboard direction that is held when you start or resume must be
+released before it can move the robot. A different direction can be used
+immediately. Losing window focus pauses the match and applies the same rule
+when you resume.
+
 The default **Practice** preset gives a 4-second opening window, an opponent
 shot interval of 1.4 seconds, and 8 damage per opponent hit. The player still
 fires ordinary 28-damage projectiles. **Standard**, selectable explicitly before
@@ -28,6 +33,7 @@ robotics controller. Native swept projectile collision is unchanged.
 ```sh
 python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/session_safety.gd --expect GODOT_SESSION_SAFETY_OK
 python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/practice_pace.gd --expect GODOT_PRACTICE_PACE_OK
+python tools/check_godot_probe.py --godot "$GODOT_BIN" --script res://tests/desktop_input.gd --expect GODOT_DESKTOP_INPUT_OK --fixed-fps 60
 ```
 
 The probe loads the shipped main scene, waits 600 native physics ticks without

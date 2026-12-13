@@ -15,6 +15,7 @@ const PRACTICE_OPENING_DELAY := 4.0
 const PRACTICE_FIRE_INTERVAL := 1.4
 const PRACTICE_OPPONENT_DAMAGE := 8
 const OPPONENT_WINDUP := 0.55
+const GameplayKeyboard := preload("res://ui/gameplay_keyboard.gd")
 
 @onready var arena: Node3D = $Arena
 @onready var camera_rig: Node3D = $CameraRig
@@ -45,6 +46,7 @@ var _opponent_fire_at := -1.0
 var _opponent_locked_aim := Vector3.ZERO
 var _mouse_fire := false
 var _keyboard_fire := false
+var _keyboard := GameplayKeyboard.new()
 var _virtual_move := Vector2.ZERO
 var _virtual_fire := false
 var _virtual_aim := Vector2.ZERO
@@ -68,6 +70,7 @@ func _ready() -> void:
     _gamepad = GamepadControls.new()
     _gamepad.name = "GamepadControls"
     _gamepad.game = self
+    _gamepad.availability_changed.connect(hud.refresh_input_guide)
     add_child(_gamepad)
     match_audio = MatchAudio.new()
     match_audio.name = "MatchAudio"
@@ -78,6 +81,14 @@ func _ready() -> void:
     add_child(controls)
     controls.bind_game(self)
     hud.call("bind_game", self)
+    if OS.has_feature("android") and OS.is_debug_build():
+        _report_android_briefing.call_deferred()
+
+func _report_android_briefing() -> void:
+    # Separate the real landscape briefing from the Android and Godot splash screens.
+    await RenderingServer.frame_post_draw
+    if get_match_phase() == &"ready" and hud.menu.is_visible_in_tree():
+        print("RM_ANDROID_BRIEFING_READY")
 
 func _rebuild_navigation() -> void:
     if is_instance_valid(navigation):
@@ -125,6 +136,10 @@ func _spawn_robot(id: int, team: int, label: String, spawn_position: Vector3) ->
 func _physics_process(delta: float) -> void:
     if running and not match_finished:
         elapsed = minf(elapsed + delta, MATCH_DURATION)
+        if gamepad_enabled:
+            if _mouse_fire or _virtual_fire:
+                _gamepad.yield_aim()
+            _gamepad.advance_view(delta)
         _update_commands()
         _update_objectives(delta)
         if elapsed >= MATCH_DURATION:
@@ -135,16 +150,19 @@ func _input(event: InputEvent) -> void:
     # UI can consume releases, so clear held state before GUI routing.
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
         _mouse_fire = false
-    elif event is InputEventKey and event.physical_keycode == KEY_SPACE and not event.pressed:
+    elif event is InputEventKey and not event.pressed and event.physical_keycode == KEY_SPACE:
         _keyboard_fire = false
+    _keyboard.observe_release(event)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         _mouse_fire = running and not match_finished
         _has_virtual_aim = false
+        _yield_gamepad_aim()
         get_viewport().set_input_as_handled()
-    elif event is InputEventMouseMotion:
+    elif event is InputEventMouseMotion and not event.relative.is_zero_approx():
         _has_virtual_aim = false
+        _yield_gamepad_aim()
     elif event is InputEventKey and event.pressed and not event.echo:
         match event.physical_keycode:
             KEY_SPACE:
@@ -169,7 +187,7 @@ func _update_commands() -> void:
     if robots.size() < 2:
         return
     var red: Node = robots[0]
-    var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+    var move := _keyboard.read_movement()
     if _virtual_move.length_squared() > move.length_squared():
         move = _virtual_move
     if gamepad_enabled:
@@ -177,10 +195,14 @@ func _update_commands() -> void:
         if pad_move.length_squared() > move.length_squared():
             move = pad_move
     var world_move: Vector2 = camera_rig.call("movement_to_world", move)
-    var aim := _aim_point()
     # Do not keep firing through a menu if a press began on the arena.
     var ui_hovered := get_viewport().gui_get_hovered_control() != null
-    red.call("set_command", world_move, aim, (_mouse_fire and not ui_hovered) or _keyboard_fire or _virtual_fire)
+    var mouse_firing := _mouse_fire and not ui_hovered
+    var pad_direction := controller_aim_direction()
+    var pad_aiming := not pad_direction.is_zero_approx()
+    var pad_firing := pad_aiming and _gamepad.firing()
+    red.call("set_command", world_move, Vector3.ZERO if pad_aiming else _aim_point(),
+        mouse_firing or _keyboard_fire or _virtual_fire or pad_firing, pad_direction)
     var blue: Node = robots[1]
     var red_position: Vector3 = red.get("global_position")
     var blue_position: Vector3 = blue.get("global_position")
@@ -220,6 +242,7 @@ func set_virtual_fire(fire: bool) -> void:
     _virtual_fire = fire and running and not match_finished
 
 func set_virtual_aim(screen_position: Vector2) -> void:
+    _yield_gamepad_aim()
     _virtual_aim = screen_position
     _has_virtual_aim = true
 
@@ -232,12 +255,25 @@ func set_gamepad_enabled(enabled: bool) -> void:
     if is_instance_valid(_gamepad):
         _gamepad.set_enabled(enabled)
 
+func has_connected_controller() -> bool:
+    return is_instance_valid(_gamepad) and _gamepad.has_controller()
+
+func controller_aim_direction() -> Vector3:
+    if not gamepad_enabled or _mouse_fire or _virtual_fire:
+        return Vector3.ZERO
+    return _gamepad.aim_direction()
+
+func _yield_gamepad_aim() -> void:
+    if gamepad_enabled:
+        _gamepad.yield_aim()
+
 func clear_gamepad_input() -> void:
     if is_instance_valid(_gamepad):
         _gamepad.clear_context()
 
 func _clear_commands() -> void:
     clear_gamepad_input()
+    _keyboard.block_held()
     _mouse_fire = false
     _keyboard_fire = false
     clear_virtual_input()

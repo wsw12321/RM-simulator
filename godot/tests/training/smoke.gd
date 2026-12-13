@@ -2,10 +2,16 @@ extends SceneTree
 ## godot --headless --path godot --fixed-fps 60 --script res://tests/training/smoke.gd
 const State := preload("res://training/trial_state.gd")
 const Records := preload("res://training/trial_records.gd")
+const Score := preload("res://training/trial_score.gd")
+const RecordFixture := preload("res://tests/training/record_fixture.gd")
 const TrialScene := preload("res://scenes/driving_trials.tscn")
 var failures: Array[String] = []
 var checks := 0
 var test_path := "user://trial-test-%d.cfg" % OS.get_process_id()
+
+class FailedCommit extends Records:
+	func _commit_record(_staged: String, _target: String) -> bool:
+		return false
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -19,8 +25,9 @@ func check(condition: bool, message: String) -> void:
 func _run() -> void:
 	_test_state()
 	_test_records()
+	_test_record_replacement()
 	await _test_actual_scene()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	RecordFixture.remove(test_path)
 	if failures.is_empty():
 		print("DRIVING_TRIALS_OK checks=%d courses=4 native_physics=true" % checks)
 		quit(0)
@@ -69,12 +76,56 @@ func _test_records() -> void:
 	check(not records.consider("flow-v1", -5.0).saved, "negative time rejected")
 	var loaded := Records.new(test_path)
 	check(loaded.best("flow-v1") == 16.25 and loaded.best("switchback-v1") == 0.0, "records round-trip by course version")
+	var edge := 12.0005 - 1.0e-13
+	check(Score.milliseconds(edge) == 12000, "fixture is just below a millisecond boundary")
+	check(loaded.consider("switchback-v1", edge).saved, "save just below a millisecond boundary")
+	check(Score.milliseconds(Records.new(test_path).best("switchback-v1")) == 12000, "text round-trip cannot change the stored rank")
 	var invalid := ConfigFile.new()
 	invalid.set_value("broken", "best_seconds", "bogus")
 	invalid.save(test_path)
 	loaded.load_records()
 	check(loaded.best("broken") == 0.0, "malformed value ignored")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	RecordFixture.remove(test_path)
+
+func _test_record_replacement() -> void:
+	var legacy := ConfigFile.new()
+	legacy.set_value("flow-v0", "best_seconds", 14.0)
+	legacy.set_value("flow-v1", "best_seconds", 12.0)
+	legacy.set_value("flow-v1", "split_seconds", PackedFloat64Array([2.0, 4.0, 6.0, 8.0, 12.0]))
+	legacy.set_value("flow-v1", "sample_version", 99)
+	legacy.set_value("flow-v1", "sample_rate_hz", 10)
+	legacy.set_value("flow-v1", "pose_samples", PackedFloat32Array([0.0, 0.0, 0.0, 0.0]))
+	legacy.set_value("flow-v1", "unknown_course_metadata", "keep")
+	legacy.set_value("settings", "unknown_setting", 13)
+	check(legacy.save(test_path) == OK, "versioned record fixture writes")
+	var legacy_bytes := FileAccess.get_file_as_bytes(test_path)
+	var writer := Records.new(test_path)
+	var stale := Records.new(test_path)
+	check(writer.best_splits("flow-v1").size() == 5 and writer.best("flow-v0") == 0.0, "current history reads selectively")
+	check(writer.consider("flow-v1", 9.0).saved and writer.consider("precision-v1", 14.0).saved, "another writer updates two courses")
+	var before := RecordFixture.snapshot(test_path)
+	check(not stale.consider("flow-v1", 10.0).improved and stale.best("flow-v1") == 9.0, "stale client cannot replace a newer faster time")
+	check(stale.best("precision-v1") == 14.0 and RecordFixture.snapshot(test_path) == before, "stale client learns other new records without touching the file")
+	check(stale.set_ghost_enabled(true) and writer.consider("switchback-v1", 16.0).saved, "sequential record and preference writes merge")
+	var saved := Records.new(test_path)
+	check(saved.ghost_enabled, "later record write keeps saved ghost preference")
+	check(FileAccess.get_file_as_bytes(test_path) == legacy_bytes, "legacy history and unknown keys remain byte-identical")
+	check(saved.best("precision-v1") == 14.0, "saving a course preserves newer unrelated records")
+	check(saved.best_splits("flow-v1").is_empty() and saved.best_ghost("flow-v1").is_empty(), "new best does not inherit old optional data")
+
+	before = RecordFixture.snapshot(test_path)
+	var failing := FailedCommit.new(test_path)
+	var rejected := failing.consider("flow-v1", 8.0)
+	check(rejected.improved and not rejected.saved and failing.best("flow-v1") == 9.0 and RecordFixture.snapshot(test_path) == before, "failed commit preserves memory and disk without leaving staging files")
+	var directory := test_path + Records.UPDATES_SUFFIX
+	var stale_stage := directory.path_join("pending-abandoned")
+	var wrong_rank := directory.path_join("flow-v1.00000001")
+	check(DirAccess.make_dir_absolute(stale_stage) == OK and DirAccess.make_dir_absolute(wrong_rank) == OK, "simulate an interrupted save and mismatched rank")
+	var abandoned := ConfigFile.new()
+	abandoned.set_value("flow-v1", "best_seconds", 1.0)
+	check(abandoned.save(stale_stage.path_join(Records.RESULT_FILE)) == OK and abandoned.save(wrong_rank.path_join(Records.RESULT_FILE)) == OK, "both provisional payloads are readable")
+	check(Records.new(test_path).best("flow-v1") == 9.0, "only committed payloads with matching ranks are eligible")
+	RecordFixture.remove(test_path)
 
 func _test_actual_scene() -> void:
 	var original_scale := root.content_scale_size

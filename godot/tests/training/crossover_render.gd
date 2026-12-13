@@ -136,7 +136,7 @@ func _triangles(instance: MeshInstance3D) -> int:
 
 func _finish_proof() -> void:
 	_set_keys(Vector3.ZERO)
-	for file in [path, lang_path]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	RecordFixture.remove(path)
+	DirAccess.remove_absolute(lang_path)
 	print("DRIVING_CROSSOVER_RENDER_%s checks=%d failures=%d" % ["OK" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
